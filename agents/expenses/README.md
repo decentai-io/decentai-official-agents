@@ -61,7 +61,7 @@ the same way. The fields are then extracted from that text and checked
 against it exactly as for a text receipt; the receipt says
 `read_from: picture` and keeps the text that was read. A refusal by the
 model's provider, or no text on the picture, records the receipt as
-`manual`; a reading cut short is said, and the receipt needs review.
+`manual`.
 HEIC photos are refused with how to send them as JPEG.
 
 ## Facts and assumptions
@@ -114,7 +114,7 @@ window). A long policy is read whole in windows of 24,000 characters,
 cut between lines, up to 20 windows; a longer one is refused with its
 size. A scanned policy is read page by page off its pictures, up to 40
 pages. Two parts that give different values are reported as a conflict
-and set nothing; parts the model refused or cut are named. A rule the
+and set nothing; parts the model refused are named. A rule the
 policy does not state is not found, never assumed; a person can set it
 with `policies_set_rule`.
 

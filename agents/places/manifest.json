@@ -10,7 +10,7 @@
   ],
   "agent_id": "places",
   "agent_name": "Places and Distances",
-  "agent_version": "2.0.0",
+  "agent_version": "2.1.0",
   "agent_description": "Find places, read their address, phone and opening hours, and see how far and how long a trip is, by car, on foot or by public transport, from Google Maps, through the organization's Google Maps Platform key. Never invent a place, an address, a phone number, a rating, opening hours, a distance, a fare or a travel time: every one you state must come from this agent's results, and a field a result does not carry is unknown; say so rather than fill it in. Google bills each call to the organization by the fields asked: ask for exactly what the person wants, and never repeat a call whose answer you already have. language (such as ar) and region (such as AE) are taken from what the person wrote and their timezone when not given; pass timezone when you know it. Offer the maps_link and directions_link.",
   "network_hosts": [
     "places.googleapis.com",

@@ -88,7 +88,7 @@ class TestThePackage:
     def test_one_agent_of_fifty_functions_with_honest_levels(self):
         doc = manifest()
         functions = {f["id"]: f for f in doc["functions"]}
-        assert doc["agent_version"] == "3.0.0" and 40 <= len(functions) <= 55
+        assert doc["agent_version"] == "3.1.0" and 40 <= len(functions) <= 55
         assert len(doc["agent_description"]) <= 1024
         for f in functions.values():
             assert len(f["description"]) <= 1024, f["id"]

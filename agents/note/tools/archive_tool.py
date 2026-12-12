@@ -1,5 +1,5 @@
 """Files: an export handed over as the call's file, and an import read
-from a file named by its id, reported in the agent's own name
+from a file given by its id, reported in the agent's own name
 (call.say)."""
 
 import csv

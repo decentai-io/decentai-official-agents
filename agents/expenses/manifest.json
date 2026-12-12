@@ -10,7 +10,7 @@
   ],
   "agent_id": "expenses",
   "agent_name": "Expenses",
-  "agent_version": "2.0.0",
+  "agent_version": "2.1.0",
   "agent_description": "Turns receipts into an expense claim you can defend: every merchant, date and amount is read from the receipt's own text and quoted back, duplicates are matched in code, the company policy is applied as rules with their sources, and a claim becomes approved only on a named reviewer's word. Use it when someone has receipts to claim or a claim to review. A claim that already exists is found here, not in mail or files: list the claims (claims_list) and use its claim_ref. Never fill in an amount, a date or a currency yourself. Pass timezone (such as Asia/Dubai) where \"today\" matters.",
   "functions": [
     {

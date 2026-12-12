@@ -10,7 +10,7 @@
   ],
   "agent_id": "notion",
   "agent_name": "Notion",
-  "agent_version": "2.0.0",
+  "agent_version": "2.1.0",
   "agent_description": "Find, read and write pages and databases in the person's Notion workspace: look through a database, and add, update or trash pages and rows, or comment, on the person's go-ahead; a watch on a database hands on only the rows that changed. It sees only the pages the person shared with the integration: when Notion says something is not shared or not found, tell the person to share that page with the integration (the page's ... menu, then Connections) or to reconnect and select it, and do not guess another id. Take page and database ids from search_find, databases_query or pages_read, never invent them. Creating pages or rows, updating properties, appending blocks and trashing a page change the person's workspace and may pause for approval; a comment is seen by others at once: say what will change before each. If several workspaces are connected, name one with account.",
   "network_hosts": [
     "api.notion.com"

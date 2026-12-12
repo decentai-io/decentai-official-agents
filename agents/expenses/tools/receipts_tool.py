@@ -58,8 +58,6 @@ class ReceiptsTool(ToolBase):
                 return await self._manual(call, claim_ref, loaded, read_from,
                                           "No text could be read off the picture; enter its details and confirm "
                                           "them.")
-            if said.cut:
-                notes.append("the reading of the picture was cut short, so lines after the cut were not read")
         if not text:
             return await self._manual(call, claim_ref, loaded, read_from, loaded.problem or "The file has no text.")
         if len(text) > TEXT_MOST:
@@ -78,8 +76,7 @@ class ReceiptsTool(ToolBase):
                                       "details and confirm them.", text)
         parsed = parse_json(answer)
         if not isinstance(parsed, dict):
-            why = "was cut short" if answer.cut else "was not a JSON object"
-            return {"error": f"The model's answer {why}; nothing was recorded. Try again."}, "error"
+            return {"error": "The model's answer was not a JSON object; nothing was recorded. Try again."}, "error"
 
         checked = self._checked(parsed, text, stated)
         verified, assumed = checked["verified"], checked["assumed"]

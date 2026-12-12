@@ -10,7 +10,7 @@
   ],
   "agent_id": "tasks",
   "agent_name": "Tasks",
-  "agent_version": "2.0.0",
+  "agent_version": "2.1.0",
   "agent_description": "Everything you have to do by a date, and everything that renews or expires, in one list. Paste meeting notes and get the action items to confirm; record a subscription, a lease or a passport and be told before the day you must act — the notice deadline, not the renewal date. Ask what is overdue, what is coming up, and what was done. Pass the person's timezone (IANA, such as Asia/Dubai) to every function that takes one, so \"today\" is their day, not UTC's. For \"what needs me\", use tasks_overdue and deadlines_upcoming. Never invent an owner, a date, an amount or a currency: ask. A reading of a document is not legal advice; say so when it matters.",
   "functions": [
     {

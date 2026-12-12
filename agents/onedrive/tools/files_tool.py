@@ -171,7 +171,7 @@ class FilesTool(ToolBase):
             data = str(text).encode("utf-8")
         else:
             try:
-                # A file comes with no name of its own: the name given, else its id and what its bytes say it is.
+                # The name given, else the file's own.
                 path = await call.file(file_id, name=str(call.inputs.get("name") or "").strip())
             except ResourceDenied:
                 return refused(f"There is no file {file_id} that this call may read: give the id of a file shared "

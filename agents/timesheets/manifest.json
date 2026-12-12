@@ -10,7 +10,7 @@
   ],
   "agent_id": "timesheets",
   "agent_name": "Timesheets",
-  "agent_version": "2.0.0",
+  "agent_version": "2.1.0",
   "agent_description": "Where your week went, by project. Log hours, turn calendar meetings into entries by your own rules, see the week's totals and gaps, lock it when it is handed in, and get the workbook to send. Projects are addressed by short code (SHOW, MOVE). Hours are decimal (1.5) or a start and end time (HH:MM); every hour figure comes back as exact text (\"1.50\"), so add nothing up yourself: the totals are given. Dates are YYYY-MM-DD; a week is an ISO week like 2026-W37. Pass the person's timezone (IANA, such as Asia/Dubai) to every function that takes one, so \"today\" and \"this week\" are theirs, not UTC's; pass work_week sun_thu where their working week is Sunday to Thursday.",
   "functions": [
     {

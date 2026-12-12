@@ -83,7 +83,7 @@ archived closes itself and is named in `closed`. Cursors are written only after 
 1. In the [Todoist App Management console](https://developer.todoist.com/appconsole.html), create an app.
 2. Set its **OAuth redirect URL** to the api node's redirect address (its own address, with the path `/redirect`).
 3. Register the app's client id and secret with DecentAI as a provider's app for provider `todoist`.
-4. Install this agent; a member connects the account in the space's secrets (a run never connects one). The sign-in asks for `data:read_write` and
+4. Install this agent; a member connects the account in the space's secrets, or when a run asks for one. The sign-in asks for `data:read_write` and
    `data:delete`.
 
 Todoist tokens do not expire. A revoked one is answered with words that say to reconnect it.

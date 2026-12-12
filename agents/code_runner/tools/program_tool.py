@@ -251,9 +251,8 @@ class ProgramTool(ToolBase):
 
     async def _files(self, call) -> Dict[str, bytes]:
         """The files the call names by their ids, by the name each takes
-        in the working directory: a run is given a file's bytes and not
-        its name, so a file is named by its id, with the extension its
-        bytes say."""
+        in the working directory: its own, or, for a file with none,
+        its id with the extension its bytes say."""
         files: Dict[str, bytes] = {}
         for given in call.inputs.get("files") or []:
             path = await call.file(str(given))

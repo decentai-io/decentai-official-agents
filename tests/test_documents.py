@@ -318,15 +318,15 @@ class TestPictures:
         assert len(sent) == 1
 
     def test_a_refusal_is_said_and_the_page_asked_again(self, agents):
-        """The runtime gives a run the model's whole text, so a reading is never cut short; a refusal still is
-        said, and is not kept: the next call asks again."""
+        """A refusal is said, and is not kept: the next call asks again."""
         replies = iter([("", "refusal"), ("the whole text", "end")])
         ex, _ = make(lambda m, t, p: next(replies))
         ref = ex.file("scan.pdf", SCANNED_PDF)
         result, _ = invoke(agents, ex, "read_pictures", {"file_ref": ref})
         assert result["refused"] == 1 and result["readings"][0]["refused"] is True
         result, _ = invoke(agents, ex, "read_pictures", {"file_ref": ref})
-        assert (result["refused"], result["cut"]) == (0, 0) and result["readings"][0]["text"] == "the whole text"
+        assert result["refused"] == 0 and result["readings"][0]["text"] == "the whole text"
+        assert "cut" not in result and "cut" not in result["readings"][0]
 
     def test_a_photo_is_read_and_large_ones_are_made_to_fit(self, agents):
         from PIL import Image
@@ -461,14 +461,13 @@ class TestExtracting:
         assert [w["status"] for w in result["windows"]][:2] == ["read", "not_reached"]
 
     def test_a_refused_or_unanswered_window_is_said_and_its_pages_unread(self, agents):
-        """A window is never cut short (the runtime gives the model's whole text); one refused, or answered with no
-        JSON that can be read, leaves its pages unread."""
+        """A window refused, or answered with no JSON that can be read, leaves its pages unread."""
         replies = iter([("", "refusal"), ('{"notice": {"found": fal', "end")])
         ex, _ = make(lambda m, t, p: next(replies))
         ref = ex.file("lease.txt", "\n".join(f"Clause {n}. " + "general terms " * 80 for n in range(8)))
         result, _ = invoke(agents, ex, "read_extract", {"file_ref": ref, "max_chars": 4000, "max_windows": 2,
                                                         "fields": [{"name": "notice"}]})
-        assert result["refused"] is True and result["cut"] is False
+        assert result["refused"] is True and "cut" not in result
         assert [w["status"] for w in result["windows"][:2]] == ["refused", "unanswered"]
         assert result["fields"][0]["status"] == "not_read"
 
@@ -628,8 +627,8 @@ class TestPdfPages:
         split, status = invoke(agents, ex, "pdf_split", {"file_ref": whole, "ranges": ["1-2", "3"]})
         assert status == "success", split
         assert [f["pages"] for f in split["files"]] == [2, 1]
-        # A file is read by its id, as bytes: the parts are named after the id, and each is named once in files.
-        assert [f["filename"] for f in split["files"]] == [f"{whole}-pages-1-2.pdf", f"{whole}-pages-3.pdf"]
+        # A file comes with its name: the parts are named after it, and each is named once in files.
+        assert [f["filename"] for f in split["files"]] == ["merged-pages-1-2.pdf", "merged-pages-3.pdf"]
         assert [(f["id"], f["name"]) for f in split["files"]] == [(f["file_ref"], f["filename"])
                                                                   for f in split["files"]]
         assert all(ex.files[f["id"]]["name"] == f["name"] for f in split["files"])

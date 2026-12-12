@@ -37,7 +37,7 @@ files are handed over as the call's files, shared with the space.
 |---|---|---|
 | `read_inspect` | 0 | Kind, pages (parts, slides), unreadable and scanned pages, characters, headings, encoding, pictures; a deck's titles, chart slides, notes, layouts |
 | `read_text` | 0 | Text by page from `from_page` (and `from_char` inside a long page), up to `max_chars`; `next_page`/`next_char` reach the end |
-| `read_pictures` | 0, uses the model | A scanned page rendered to a picture, a photo, a slide's or a Word file's pictures, read by the model (`transcribe` or `describe`), up to 8 a call; refusals and cut readings said |
+| `read_pictures` | 0, uses the model | A scanned page rendered to a picture, a photo, a slide's or a Word file's pictures, read by the model (`transcribe` or `describe`), up to 8 a call; refusals said |
 | `read_extract` | 1, uses the model | Named fields over the whole document in windows; each verified (quote on the page, value in the quote), unverified, `not_stated` or `not_read`; recorded |
 | `compare_versions` | 0 | Added, removed and changed passages with their pages; `focus` words first |
 | `produce_docx` | 1 | A Word file from sections, paragraphs and tables; Arabic right to left; read back; recorded |
@@ -58,7 +58,7 @@ its id.
 asking only for the fields not yet found. Code then checks each answer twice: the quote must be in the page's text
 (spacing, the script of the digits and Arabic diacritics aside), and the value must be written in the quote. A field
 is `not_stated` only when every page was read. When a page was not read (a scanned page without `read_pictures`, a
-window the model refused or cut short, a window past `max_windows`), a missing field is `not_read`, and the pages
+window the model refused, a window past `max_windows`), a missing field is `not_read`, and the pages
 are named.
 
 What the model reads off a picture is not the file's text: it is marked `from_picture` wherever it appears, and a

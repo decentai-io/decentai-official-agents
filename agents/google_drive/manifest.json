@@ -10,7 +10,7 @@
   ],
   "agent_id": "google_drive",
   "agent_name": "Google Drive",
-  "agent_version": "3.0.0",
+  "agent_version": "3.1.0",
   "agent_description": "One agent for a person's Google Drive and the Docs, Sheets and Forms in it, across My Drive, shared drives and what was shared with them: find files and hand them over, file and share them on the person's go-ahead, read and edit documents, work in live spreadsheets, count form responses, and be told what changed. Start with files_search, files_list for a folder, or files_shared_with_me: every id comes from one of these, never invent one. Several accounts may be connected: pass account (the address) when more than one is, and keep using it. Uploads, folders, moves, copies, trash and restore change the person's drive; comments, invites and links are seen by others: ask before each. People are email addresses: ask for one rather than guess.",
   "network_hosts": [
     "www.googleapis.com",

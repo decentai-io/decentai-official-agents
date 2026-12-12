@@ -10,7 +10,7 @@
   ],
   "agent_id": "todoist",
   "agent_name": "Todoist",
-  "agent_version": "2.0.0",
+  "agent_version": "2.1.0",
   "agent_description": "Your Todoist: see, add, change, move or finish tasks. See what is due today or overdue, add a task or a sub-task to the right project with a date and a priority, move it, tick it off or change its date, and have what you completed in Todoist, recurring tasks included, carried into your other lists on a schedule. Projects, sections and labels are Todoist's own: pass a name the user said or an id a list returned; when a function refuses a name it lists the real ones: ask the user which they meant, never invent an id, a project, a section or a label. With several Todoist accounts connected, pass account (the account's address) to every function. Task ids and links are Todoist's own: pass them on unchanged. Keeping Todoist and the Tasks agent's list in step is two agents' work, done by you: read a task from one and create it in the other with the same title and due date, naming where it came from (the Todoist link as the Tasks item's source).",
   "network_hosts": [
     "api.todoist.com"

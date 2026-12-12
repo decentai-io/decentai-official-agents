@@ -10,7 +10,7 @@
   ],
   "agent_id": "sheets",
   "agent_name": "Spreadsheets",
-  "agent_version": "3.0.0",
+  "agent_version": "3.1.0",
   "agent_description": "Reads the CSV, Excel (.xlsx), JSON and JSON Lines files attached and tells you what is in them and what is wrong with them: duplicates, gaps, numbers that can't be read without a guess. Reconciles two lists by rules you state, totals and pivots in code, sorts and filters into a new file, checks JSON against a schema and turns JSON into a table and back. Use it when someone attached such a file or wants one produced; every function takes a file by its id. All arithmetic, matching, sorting and filtering is done here in code: never add up, compare or match rows yourself, and never retype numbers from memory. A file is read whole or refused with its row count; nothing is cut silently. Produced files are read back first: give the person the file, and report what the change log and the not-converted list say. Ask before treating an uncertain match as the same record, and before choosing a decimal mark.",
   "functions": [
     {

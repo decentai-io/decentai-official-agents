@@ -52,8 +52,7 @@ class DraftTool(ToolBase):
     # -- what the person attaches -----------------------------------------------------------------------------------
     async def _kept_files(self, call, already: int = 0):
         """The files named in ``attachments``, each by its id (or as {id, name}): [{id, name, size}], or the error
-        result. A file comes with no name of its own: one given none is named by its id and what its bytes say it
-        is. Refused, with the numbers, when they come to more than one message carries."""
+        result. A file given no name keeps its own. Refused, with the numbers, when they come to more than one message carries."""
         found, total = [], already
         for one in call.inputs.get("attachments") or []:
             file, named = (str(one.get("id") or ""), str(one.get("name") or "")) if isinstance(one, dict) \

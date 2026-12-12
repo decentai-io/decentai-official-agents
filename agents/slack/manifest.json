@@ -10,7 +10,7 @@
   ],
   "agent_id": "slack",
   "agent_name": "Slack",
-  "agent_version": "2.0.0",
+  "agent_version": "2.1.0",
   "agent_description": "Your Slack through the assistant. Catch up on a channel, a thread or a direct message, find what was said and who someone is, see whether someone answered, hand a shared file over as a file, and send, react or message someone directly as you on your go-ahead. A watch on your mentions and direct messages hands on only what newly arrived. Conversations (channels, private channels, group DMs and DMs) are addressed by conversation_id: find one with conversations_list or messages_search, never invent one. Messages are addressed by their ts, Slack's own id such as 1712345678.123456: pass every ts and id on exactly as returned. If a function says the account lacks a permission, ask the person to reconnect Slack. When several Slack accounts are connected, pass account (its name) to say which.",
   "network_hosts": [
     "slack.com",

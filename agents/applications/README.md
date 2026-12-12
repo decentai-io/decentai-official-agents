@@ -40,7 +40,7 @@ submitted at), `answer` (one per answered step: the step, the question,
 the value as checked, whether it was skipped) and `attachment` (one per
 attached document: the step, the file's id, its type, size and pages,
 and what was read from it). No file is a record: a document is the file
-the person attached, named by its id, and the attachment record keeps
+the person attached, known by its id, and the attachment record keeps
 that id once the document is accepted. It is never handed over again.
 
 What the person gave is theirs: an answer's value, a document's name and

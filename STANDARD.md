@@ -102,6 +102,9 @@ out  {"ask": 3, "stop": true}                                       a question t
 - **A question that makes a secret** (`"secret": {"kind", "name", "keys"}`): the member's answer is kept as a secret
   of that kind, which the member owns, and the run is answered its `id`. Where the kind declares its fields, the
   question has those; where it declares none, the run gives them. A run never makes or writes a secret otherwise.
+- **A question that connects an account** (`"secret": {"kind", "name"}`, with no `fields`): the kind is a connected
+  account. A member answers it by connecting one at the provider, and the run is answered the account's `id`. The
+  account is shared with the session's space.
 - **A run makes no approval request.** A step that needs a member's yes is a question, or a function of its own with a
   higher [level](#levels).
 - **What a member does on a screen:** `pointer` (`move`, `down`, `up`, `wheel`; `x`, `y` in pixels of the picture;
@@ -116,8 +119,8 @@ it keeps, as fields). A record holds `keys`, kept as they are and searched by, a
 searched. A run works on the records of its own agent's kinds that are shared with its session's space, and on no
 others.
 
-- **A connected account** is a secret whose kind has `oauth`: a member connects it at the provider, and the tokens are
-  kept and refreshed for the agent. Read, it gives `account` and `app` in its keys, `expires_at`, and a fresh
+- **A connected account** is a secret whose kind has `oauth`: a member connects it at the provider, in the space's
+  secrets or to answer a run's question, and the tokens are kept and refreshed for the agent. Read, it gives `account` and `app` in its keys, `expires_at`, and a fresh
   `access_token` in its values; never the refresh token.
 - **A record keeps the fields it was made with.** A run can tell a record made by an older version of the agent.
 - **A long list comes in parts:** ask again with `after`, the `id` of the last record given.
@@ -127,12 +130,14 @@ others.
 Files travel by the file proxy, at `FILES_URL`, never in lines.
 
 ```
-GET  /files/<id>             200: the file's bytes, with its Content-Length. 400: {"error", "detail"}.
+GET  /files/<id>             200: the file's bytes, with its Content-Length, Content-Type and Content-Disposition.
+                             400: {"error", "detail"}.
 POST /files?name=<name>      the bytes as the body. 200: {"file": "<id>"}. 400: {"error", "detail"}.
 ```
 
-- **A run reads a file by its id**, if the file is shared with its session's space. It is given the bytes, and not the
-  name or the type: an agent tells what a file is by its first bytes, or is told its name in the call's inputs.
+- **A run reads a file by its id**, if the file is shared with its session's space. It is given the bytes, its type
+  in `Content-Type` (`application/octet-stream` when it isn't known), and its name in `Content-Disposition`, as
+  RFC 6266 writes it: whole in `filename*`. The name is for people: never use it as a path as it is.
 - **A file a run hands over is shared with its session's space.** Name it in what the call gives, by its id, so the
   event that ends the call names it.
 - **A download that breaks off gives fewer bytes than its Content-Length.** Check the length.

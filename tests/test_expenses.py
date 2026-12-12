@@ -2,12 +2,10 @@
 receipts for Sidra Office Supplies — text receipts, one photo, one duplicate, one over the
 meal allowance, one in another currency — and the company policy.
 
-A run is given a file's bytes and not its name: it names a file by its id, with the extension its bytes say. The fake
-model below knows each file by the name the test gave it, so it reads each id in its prompt back as that name."""
+A file comes with its name, so the fake model below knows each file by the name the test gave it."""
 
 import io
 import json
-import re
 
 from openpyxl import load_workbook
 
@@ -71,14 +69,10 @@ SEEN_PICTURES = []
 SENTENCES = {}
 
 
-#: A file's name as a run writes it: its id, and the extension its bytes say.
-AS_A_RUN_NAMES_IT = re.compile(r"\b(chatfile_\d+)\.[a-z0-9]+\b")
-
-
-async def model(messages, max_tokens, pictures, names=None):
+async def model(messages, max_tokens, pictures):
     """The session's model, as a test plays it. The runtime gives it one text: the system's words first, when the
     run gave any, then the prompt."""
-    text = AS_A_RUN_NAMES_IT.sub(lambda found: (names or {}).get(found.group(1), found.group(0)), messages[-1]["text"])
+    text = messages[-1]["text"]
     system, _, prompt = text.partition("\n\n") if text.startswith("You ") else ("", "", text)
     SEEN_PICTURES.append(list(pictures))
     if system.startswith("You transcribe"):
@@ -111,10 +105,10 @@ def make(answers=None):
         return next((a for a in (answers or []) if a in choices), None)
 
     async def llm(messages, max_tokens, pictures):
-        return await model(messages, max_tokens, pictures, chat.names)
+        return await model(messages, max_tokens, pictures)
 
     chat = Chat(provider, sinks=ChatSinks(llm=llm, ask=ask))
-    chat.asked, chat.names = asked, {}
+    chat.asked = asked
     return chat, provider
 
 
@@ -124,19 +118,7 @@ def invoke(agents, ex, name, inputs, chat_level=1):
 
 def upload(ex, filename, raw: bytes) -> str:
     """A file a member attaches: its id, which a call names."""
-    file = ex.file(filename, raw)
-    ex.names[file] = filename
-    return file
-
-
-def named(ex, seen: str) -> str:
-    """The name the test gave a file, from the name the run knows it by (its id and an extension)."""
-    return ex.names.get(seen.rsplit(".", 1)[0], seen)
-
-
-def seen_as(ex, filename: str) -> str:
-    """The name the run knows a file by: the id of the one the test named so, and the extension its bytes say."""
-    return next(f"{file}." for file, name in ex.names.items() if name == filename)
+    return ex.file(filename, raw)
 
 
 def trip(agents, ex, names=None):
@@ -250,7 +232,7 @@ class TestTheClaim:
         claim_ref, read = trip(agents, ex)
         result, status = invoke(agents, ex, "claims_check", {"claim_ref": claim_ref, "as_of": "2026-09-12"})
         assert status == "success", result
-        kinds = {(named(ex, e["filename"]), e["kind"]) for e in result["exceptions"]}
+        kinds = {(e["filename"], e["kind"]) for e in result["exceptions"]}
         assert ("dinner-0907-again.txt", "duplicate") in kinds
         assert ("lunch-0907.txt", "currency") in kinds                  # AED, not converted
         assert ("dinner-0907.txt", "policy") in kinds                    # 189.20 > 60 meals per day
@@ -261,7 +243,7 @@ class TestTheClaim:
         assert result["receipts"] == 6 and result["ok"] == 1            # only the taxi
         assert "meal_max_per_day = 60" in result["rules_applied"]
         detail = next(e["detail"] for e in result["exceptions"]
-                      if named(ex, e["filename"]) == "hotel-0908.txt" and e["kind"] == "policy")
+                      if e["filename"] == "hotel-0908.txt" and e["kind"] == "policy")
         assert detail == "accommodation 222.0 exceeds hotel_max_per_night 200.0"
 
     def test_an_amount_above_the_receipt_line_must_be_on_the_receipt(self, agents):
@@ -306,7 +288,7 @@ class TestTheClaim:
 
         # Cannot submit while a receipt needs review; can after it is confirmed.
         refused, status = invoke(agents, ex, "claims_set_status", {"claim_ref": claim_ref, "status": "submitted"})
-        assert status == "error" and seen_as(ex, "stationery-0909.txt") in refused["error"]
+        assert status == "error" and "stationery-0909.txt" in refused["error"]
         invoke(agents, ex, "receipts_confirm", {
             "receipt_ref": read["stationery-0909.txt"]["receipt_ref"], "currency": "USD", "amount": 24.5})
         submitted, status = invoke(agents, ex, "claims_set_status", {"claim_ref": claim_ref, "status": "submitted"})

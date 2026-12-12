@@ -88,7 +88,7 @@ handed on as usual.
 4. Leave **token rotation** off. The engine then holds a long-lived user token; this agent never refreshes one.
 5. From **Basic Information**, copy the Client ID and Client Secret and register them with DecentAI as a
    provider's app for provider `slack`.
-6. Install the agent; each member connects their own account in the space's secrets (a run never connects one). An account
+6. Install the agent; each member connects their own account in the space's secrets, or when a run asks for one. An account
    connected through 1.0.0 lacks `im:write`, `reactions:write` and `files:read`: reconnect it to use those.
 
 `api_base_url` on the credential exists for the tests' loopback Slack; leave it empty.

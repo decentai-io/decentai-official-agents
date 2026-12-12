@@ -10,7 +10,7 @@
   ],
   "agent_id": "applications",
   "agent_name": "Applications",
-  "agent_version": "2.0.0",
+  "agent_version": "2.1.0",
   "agent_description": "A guided application: the questions asked one at a time, each answer and document checked as it arrives, the whole kept until it is submitted on the person's word. Forms are files this agent carries. Use it when someone wants to submit, continue or check an application on one of its forms (forms_list). Never invent an answer, a date or a document; a problem the agent reports is for the person to fix. Submitting records the application here and sends it nowhere: say so.",
   "functions": [
     {

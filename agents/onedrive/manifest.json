@@ -10,7 +10,7 @@
   ],
   "agent_id": "onedrive",
   "agent_name": "OneDrive",
-  "agent_version": "3.0.0",
+  "agent_version": "3.1.0",
   "agent_description": "Your OneDrive, on a work or school (Microsoft 365) or a personal Microsoft account, and the Word, Excel and Forms files in it, through the assistant. Find, fetch, file and share files; read a Word document and change it on your go-ahead; read and add to Excel tables; read a form's responses; and hear when a document, a table or a form changes. Start with files_search (by name or content; it finds files others shared too), files_list (a folder) or files_shared_with_me. Take item_id from a result, and drive_id whenever the result has one (a shared file lives in its owner's drive), and pass both on; never invent an id, a worksheet or a table name. With several accounts connected, pass account (the address). When an answer says a feature needs another kind of account, tell the person which, in a sentence.",
   "network_hosts": [
     "graph.microsoft.com",
@@ -490,7 +490,7 @@
     {
       "id": "files_upload",
       "name": "Upload File",
-      "description": "Put a file into a folder, by its file_id (a file the person gave, or one another agent made), under name; or save words as a new file (text, with name and its extension, such as notes.txt). A file comes with no name of its own, so give name with its extension: left out, it is named by its id and its kind. A name already taken is renamed, unless the person says to replace it (on_conflict replace) or fail. Only on the person's go-ahead: it changes their drive.",
+      "description": "Put a file into a folder, by its file_id (a file the person gave, or one another agent made), under name; or save words as a new file (text, with name and its extension, such as notes.txt). Left out, name is the file's own; give one with its extension to file it under another. A name already taken is renamed, unless the person says to replace it (on_conflict replace) or fail. Only on the person's go-ahead: it changes their drive.",
       "level": 2,
       "timeout_seconds": 180,
       "inputs": {

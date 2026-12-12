@@ -138,7 +138,7 @@ travel escaped in Dropbox's `Dropbox-API-Arg` header and come back whole.
    secret.
 
 Then, per Dropbox account, a member connects it in the space's secrets:
-sign in, done. A run never connects an account itself. Dropbox is asked
+sign in, done. A run that finds none asks the members to connect one. Dropbox is asked
 for offline access, so the connection keeps refreshing.
 
 Leave `api_base_url` empty; it exists for the tests.

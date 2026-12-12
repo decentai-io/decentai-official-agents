@@ -131,8 +131,8 @@ def decoded(raw: bytes):
 
 
 async def load(call, file_ref: str) -> Loaded:
-    """A file by its id: its size checked before it is read, then parsed off the agent's loop. A run is given a
-    file's bytes and not its name: it is named by its id, with the extension its bytes say."""
+    """A file by its id: its size checked before it is read, then parsed off the agent's loop. It keeps its own name; one with none
+    is named by its id, with the extension its bytes say."""
     import asyncio
 
     path = await call.file(file_ref)

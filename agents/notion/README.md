@@ -110,8 +110,8 @@ Once per organization, by an administrator, at [notion.so/my-integrations](https
 3. Add the api node's redirect address (its own address, with the path `/redirect`) as a redirect URI.
 4. Register the integration with DecentAI as a provider's app for provider `notion`: its OAuth client id and secret.
 
-Then, per workspace, a member connects it in the space's secrets, and chooses the pages to share. A run never
-connects a workspace itself.
+Then, per workspace, a member connects it in the space's secrets, and chooses the pages to share. A run that
+finds none asks the members to connect one.
 
 ## Limits
 

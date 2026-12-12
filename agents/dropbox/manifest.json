@@ -10,7 +10,7 @@
   ],
   "agent_id": "dropbox",
   "agent_name": "Dropbox",
-  "agent_version": "2.0.0",
+  "agent_version": "2.1.0",
   "agent_description": "Find, fetch, file, share, restore or watch files in a Dropbox account, team space included: find a file, see who can open it, hand a copy over as a file, put back an earlier version, file or share on the person's go-ahead, and hear about what changed in a folder. Files are addressed by item_id (Dropbox's \"id:…\"): take it from a search, a folder listing or files_shared_with_me, never invent one; a path the person gave (\"/Contracts/lease.pdf\") works too. With several accounts connected, pass account (the address). Uploading, creating a folder, moving, renaming and restoring change the person's Dropbox; deleting and sharing reach others or can't always be undone: ask before each.",
   "network_hosts": [
     "api.dropboxapi.com",

@@ -52,9 +52,8 @@ PASSPORT_MISREAD = pdf_with_text(["PASSPORT", "Number P7654321", f"Expiry {EXPIR
 
 async def model(messages, max_tokens, pictures):
     """The session's model, scripted: reads a PDF by its text, a photo by
-    its pixels, and misreads one number on purpose. A run is given a
-    file's bytes and not its name, so the model tells the passports
-    apart by what their text says."""
+    its pixels, and misreads one number on purpose. The model tells the
+    passports apart by what their text says, not by their names."""
     prompt = messages[-1]["text"]
     if pictures:
         model.pictures.append(pictures)

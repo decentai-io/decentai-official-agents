@@ -10,7 +10,7 @@
   ],
   "agent_id": "documents",
   "agent_name": "Documents",
-  "agent_version": "3.0.0",
+  "agent_version": "3.1.0",
   "agent_description": "Reads the PDFs, Word files, PowerPoint decks, scans, photos and text attached, to the last page, and answers with page references and quoted evidence; reads scanned pages through the model; produces Word, PDF and PowerPoint files in Arabic or English; merges, splits and rotates PDFs and fills PDF forms. Use it when someone attached a document, deck, scan or photo, or wants one produced. Every function takes a file by its id. Start with read_inspect. Never say a document doesn't mention something you have not read, and quote with the page. Files are at most about 8 MB. Converting a Word file to PDF with its layout is not offered here (it needs a word processor): offer produce_pdf from its text instead, and say the layout will differ.",
   "functions": [
     {
@@ -243,10 +243,10 @@
                 "from_char": {
                   "type": "integer"
                 },
-                "cut": {
+                "from_picture": {
                   "type": "boolean"
                 },
-                "from_picture": {
+                "cut": {
                   "type": "boolean"
                 }
               }
@@ -294,7 +294,7 @@
     {
       "id": "read_pictures",
       "name": "Read Pictures",
-      "description": "What only a picture holds, read by the session's model: a scanned PDF page (rendered to an image), a photo or scan, a slide's pictures, a chart picture, a Word file's pictures. mode transcribe copies the text as written (Arabic included); describe says what a picture or chart shows, with only the values written on it. Up to count pages a call; next_pages says what is left. Everything is marked from_picture: its text was read off the picture by the model, so say so when you quote it. A refusal or a reading cut short is said per picture.",
+      "description": "What only a picture holds, read by the session's model: a scanned PDF page (rendered to an image), a photo or scan, a slide's pictures, a chart picture, a Word file's pictures. mode transcribe copies the text as written (Arabic included); describe says what a picture or chart shows, with only the values written on it. Up to count pages a call; next_pages says what is left. Everything is marked from_picture: its text was read off the picture by the model, so say so when you quote it. A refusal is said per picture.",
       "level": 0,
       "timeout_seconds": 600,
       "inputs": {
@@ -346,8 +346,7 @@
           "mode",
           "pages_total",
           "readings",
-          "refused",
-          "cut"
+          "refused"
         ],
         "properties": {
           "file_ref": {
@@ -385,9 +384,6 @@
                 "refused": {
                   "type": "boolean"
                 },
-                "cut": {
-                  "type": "boolean"
-                },
                 "problem": {
                   "type": "string"
                 }
@@ -395,9 +391,6 @@
             }
           },
           "refused": {
-            "type": "integer"
-          },
-          "cut": {
             "type": "integer"
           },
           "next_pages": {
@@ -427,7 +420,7 @@
     {
       "id": "read_extract",
       "name": "Extract Fields",
-      "description": "Named fields read out of the whole document by the session's model, in windows of max_chars, each with the passage that states it, its page and its window. Code checks the quote against the page and the value against the quote. A field is found and verified (quote on the page, value in the quote), unverified (check it), not_stated (every page read, none states it) or not_read (with the pages that were not read: scanned pages without read_pictures, windows refused or cut, windows past max_windows): name those pages, and never call that field absent. If a window was refused or cut, say so. For a scanned document pass read_pictures true: scanned pages (up to 20) are read off their pictures first, and fields found there say from_picture. The extraction is recorded.",
+      "description": "Named fields read out of the whole document by the session's model, in windows of max_chars, each with the passage that states it, its page and its window. Code checks the quote against the page and the value against the quote. A field is found and verified (quote on the page, value in the quote), unverified (check it), not_stated (every page read, none states it) or not_read (with the pages that were not read: scanned pages without read_pictures, windows refused, windows past max_windows): name those pages, and never call that field absent. If a window was refused, say so. For a scanned document pass read_pictures true: scanned pages (up to 20) are read off their pictures first, and fields found there say from_picture. The extraction is recorded.",
       "level": 1,
       "timeout_seconds": 900,
       "inputs": {
@@ -530,9 +523,6 @@
           "refused": {
             "type": "boolean"
           },
-          "cut": {
-            "type": "boolean"
-          },
           "truncated": {
             "type": "boolean"
           },
@@ -557,7 +547,6 @@
                   "type": "string",
                   "enum": [
                     "read",
-                    "cut",
                     "refused",
                     "unanswered",
                     "not_needed",

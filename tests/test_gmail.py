@@ -54,7 +54,7 @@ class TestThePackage:
 
     def test_the_manifest_keeps_the_standards_rules(self, agents):
         manifest = agents["gmail"].manifest
-        assert manifest["agent_version"] == "3.0.0"
+        assert manifest["agent_version"] == "3.1.0"
         assert len(manifest["functions"]) <= 100 and len(manifest["agent_description"]) <= 1024
         [secret] = manifest["records"]["secrets"]
         assert "https://www.googleapis.com/auth/gmail.modify" in secret["oauth"]["scopes"]

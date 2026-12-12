@@ -6,7 +6,7 @@ sign-ups": one agent for a person's Google Drive, shared drives included, and th
 
 2.0.0 absorbs the Google Docs, Google Sheets and Google Forms agents (1.0.0), which are retired. It rides the same Google
 connection as Gmail and Google Calendar: connect once, grant the connected account to each. A member connects an account in the space's
-secrets; a run never connects one itself. Several accounts may be
+secrets, or when a run that finds none asks for one. Several accounts may be
 connected; every function takes `account` (the address, or a part of it that names one account).
 
 ## Try

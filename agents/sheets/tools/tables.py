@@ -211,8 +211,8 @@ def normalize(text: str, how: str) -> str:
 
 async def raw_of(call, file_ref: str) -> Tuple[str, bytes]:
     """A file by its id: the name it was written under, and its bytes; refused past the size this agent reads before
-    a byte is read. A run is given a file's bytes and not its name: it is named by its id, with the extension its
-    bytes say."""
+    a byte is read. It keeps its own name; one with none is named by its
+    id, with the extension its bytes say."""
     path = await call.file(file_ref)
     size = path.stat().st_size
     if size > FILE_MOST:

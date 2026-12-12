@@ -10,7 +10,7 @@
   ],
   "agent_id": "connection_check",
   "agent_name": "Connection Check",
-  "agent_version": "2.0.0",
+  "agent_version": "2.1.0",
   "agent_description": "See what an agent can reach from where it runs. It declares one host, example.com, and tries that one, one it never declared, an address inside the network and two ways around its network proxy, and says which were reached and which were refused, and by what. Use it when someone wants to see whether agents are held to the hosts they declared. It sends nothing to the hosts it tries and reads nothing from them. Report every row as the result gives it: outcome is reached, refused, unreachable or not_tried, and they are different things. refused means the way out stopped it, and reason says why in the way out's own words; unreachable means it was allowed and the host did not answer, or a name lookup got no answer; not_tried means this agent would not try it. Never say an attempt was refused when its outcome is unreachable, and never guess a reason the result does not give.",
   "network_hosts": [
     "example.com"

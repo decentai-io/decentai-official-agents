@@ -10,7 +10,7 @@
   ],
   "agent_id": "teams",
   "agent_name": "Microsoft Teams",
-  "agent_version": "3.0.0",
+  "agent_version": "3.1.0",
   "agent_description": "Your Microsoft Teams (work or school account) through the assistant. Catch up on what you missed, read a chat or a channel, see whether someone answered, and send a message, post to a channel or reply in one on your go-ahead. A watch, run on a schedule, hands on each new chat message once. It works only with a work or school account: for a personal Microsoft account every function says so, and you pass that on. Several accounts may be connected: pass account (the address) when the person names one or the agent says several are connected. Ids come from this agent's answers: pass them on unchanged, and never invent one.",
   "network_hosts": [
     "graph.microsoft.com"

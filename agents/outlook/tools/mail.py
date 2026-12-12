@@ -151,8 +151,7 @@ async def attachments(graph: Graph, message_id: str) -> list[dict[str, Any]]:
 
 async def attach_files(call: Any, graph: Graph, draft_id: str, given: list[Any]) -> list[dict[str, Any]]:
     """Files attached to a draft, each given by its id (or as {id, name}): each under 3 MB in one request, a larger
-    one (at most FILE_MOST) through an upload session, its pieces in order. A file comes with no name of its own:
-    one given no name is named by its id and what its bytes say it is."""
+    one (at most FILE_MOST) through an upload session, its pieces in order. A file given no name keeps its own."""
     done = []
     for one in given or []:
         file, named = (str(one.get("id") or ""), str(one.get("name") or "")) if isinstance(one, dict) else (str(one), "")

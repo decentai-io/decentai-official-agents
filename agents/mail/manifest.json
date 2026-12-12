@@ -10,7 +10,7 @@
   ],
   "agent_id": "mail",
   "agent_name": "Mail",
-  "agent_version": "2.0.0",
+  "agent_version": "2.1.0",
   "agent_description": "Any mail account, read and answered through the assistant: Gmail, Yahoo, iCloud, Fastmail and other providers, or a mail server of your own. Connect it with its address and an app password. Find a conversation, read it whole, draft a reply, a reply to all or a forward, with files attached, and see it before anything is sent, which is a separate step you approve; be reminded only while a reply is missing; and hear of the mail that arrives. The common providers' servers are reached as they are; another server is reached once a member adds it, with its port, in the agent's settings. Several accounts may be connected: account_list names them, and every function takes an optional account (the address), to pass when the person names an inbox or the agent says several are connected; drafts and watches remember theirs. Quote what the mail says: never invent a message, a sender, a date or an id. Ids are the messages' own: pass them on unchanged. Pass on any problems or notices a run reports.",
   "network_hosts": [
     "imap.gmail.com:993",
@@ -610,7 +610,7 @@
                 }
               ]
             },
-            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone is named by its id and its kind)."
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone keeps its own name)."
           }
         }
       },
@@ -734,7 +734,7 @@
                 }
               ]
             },
-            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone is named by its id and its kind)."
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone keeps its own name)."
           }
         }
       },
@@ -856,7 +856,7 @@
                 }
               ]
             },
-            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone is named by its id and its kind)."
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone keeps its own name)."
           }
         }
       },

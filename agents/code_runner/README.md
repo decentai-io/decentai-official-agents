@@ -79,8 +79,8 @@ What the person allowed, and nothing else:
   and its value is taken out of whatever the program printed before that
   is given back.
 - **Files.** The files the call names, by their ids, are in the
-  program's working directory. A run is given a file's bytes and not its
-  name, so each is named by its id, with the extension its bytes say.
+  program's working directory. Each keeps its own name; one
+  with none is named by its id, with the extension its bytes say.
   Every file the program makes there is handed over with the call, up
   to ten.
 

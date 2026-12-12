@@ -100,7 +100,7 @@ class TestThePackage:
         """A page or row the person can undo is level 2; a comment, which others see at once, is 3."""
         functions = {f["id"]: f for f in agents["notion"].manifest["functions"]}
         levels = {name: f["level"] for name, f in functions.items()}
-        assert agents["notion"].manifest["agent_version"] == "2.0.0"
+        assert agents["notion"].manifest["agent_version"] == "2.1.0"
         assert {n for n, level in levels.items() if level == 3} == {"comments_add"}
         assert {n for n, level in levels.items() if level == 2} == {
             "pages_create", "pages_update", "pages_archive", "blocks_append"}

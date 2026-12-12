@@ -57,7 +57,7 @@ class TestThePackage:
     def test_the_manifest_keeps_the_briefs_bounds(self, agents):
         """The guidance lives in the descriptions now: each at most 1,024 characters, and the places to start named."""
         manifest = agents["outlook"].manifest
-        assert manifest["agent_version"] == "3.0.0"
+        assert manifest["agent_version"] == "3.1.0"
         assert 30 <= len(manifest["functions"]) <= 45
         assert len(manifest["agent_description"]) <= 1024
         assert all(len(f["description"]) <= 1024 for f in manifest["functions"])
@@ -334,10 +334,10 @@ class TestDrafting:
                                         "files": [{"id": ex.file("a.txt", "hello"), "name": "a.txt"}]})
         assert [a["name"] for a in graph.attachments_of(drafted["outlook_draft_id"])] == ["a.txt"]
         assert provider.data["draft"][drafted["draft_ref"]]["values"]["content"]["files"] == ["a.txt"]
-        # A file given by its id alone comes with no name: it is named by its id and what its bytes are.
+        # A file given by its id alone keeps its own name.
         bare = ex.file("notes.pdf", b"%PDF notes")
         ok(agents, ex, "draft_attach", {"draft_ref": drafted["draft_ref"], "files": [bare]})
-        assert [a["name"] for a in graph.attachments_of(drafted["outlook_draft_id"])] == ["a.txt", f"{bare}.pdf"]
+        assert [a["name"] for a in graph.attachments_of(drafted["outlook_draft_id"])] == ["a.txt", "notes.pdf"]
 
     def test_sending_needs_approval_and_is_confirmed_by_outlook(self, agents, graph):
         ex, provider = chat(graph)

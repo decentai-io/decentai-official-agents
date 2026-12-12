@@ -139,22 +139,20 @@ class ReadTool(ToolBase):
         now, later = wanted[:count], wanted[count:]
         await call.progress(f"Reading {len(now)} {loaded.unit}(s) of {loaded.filename} as pictures")
         found = await pictures.read(call, loaded, now, mode)
-        readings, refused, cut = [], 0, 0
+        readings, refused = [], 0
         for number in now:
             for label, reading in found.get(number) or []:
                 entry: Dict[str, Any] = {"page": number, "picture": label, "from_picture": True,
                                          "text": "" if reading.empty else reading.text}
                 if reading.refused:
                     entry["refused"], refused = True, refused + 1
-                if reading.cut:
-                    entry["cut"], cut = True, cut + 1
                 if reading.problem:
                     entry["problem"] = reading.problem
                 elif reading.empty and mode == "transcribe":
                     entry["problem"] = "The model saw no text in this picture."
                 readings.append(entry)
         result = {"file_ref": loaded.file_ref, "filename": loaded.filename, "unit": loaded.unit, "mode": mode,
-                  "pages_total": total, "readings": readings, "refused": refused, "cut": cut}
+                  "pages_total": total, "readings": readings, "refused": refused}
         if later:
             result["next_pages"] = later[:50]
         return result, "success"
@@ -184,7 +182,7 @@ class ReadTool(ToolBase):
                 read = await pictures.read(call, loaded, sorted(set(ask)))
                 for number, readings in read.items():
                     words = "\n".join(r.text for _, r in readings if not r.empty and not r.refused)
-                    if words and not any(r.cut for _, r in readings):
+                    if words:
                         texts[number] = (texts.get(number, "") + "\n" + words).strip()
                         from_picture.add(number)
                     else:
@@ -226,13 +224,10 @@ class ReadTool(ToolBase):
                 continue
             parsed = self.parsed(said)
             if not isinstance(parsed, dict):
-                told.append({"window": index, "pages": span, "status": "cut" if getattr(said, "cut", False)
-                             else "unanswered"})
+                told.append({"window": index, "pages": span, "status": "unanswered"})
                 unread.update(pages)
                 continue
-            told.append({"window": index, "pages": span, "status": "cut" if getattr(said, "cut", False) else "read"})
-            if getattr(said, "cut", False):
-                unread.update(pages)            # the answer stopped short: a field it never reached was not read
+            told.append({"window": index, "pages": span, "status": "read"})
             for name in list(remaining):
                 item = parsed.get(name)
                 if not (isinstance(item, dict) and item.get("found") is True and item.get("value") not in (None, "")):
@@ -264,8 +259,7 @@ class ReadTool(ToolBase):
         result = {"extract_ref": extract_ref, "file_ref": loaded.file_ref, "filename": loaded.filename,
                   "unit": loaded.unit, "fields": fields, "found": found, "verified": verified, "missing": missing,
                   "windows": told, "whole_document_read": whole, "unread_pages": sorted(unread)[:500],
-                  "refused": any(w["status"] == "refused" for w in told),
-                  "cut": any(w["status"] == "cut" for w in told), "truncated": not whole}
+                  "refused": any(w["status"] == "refused" for w in told), "truncated": not whole}
         if problems:
             result["problems"] = problems[:20]
         return result, "success"

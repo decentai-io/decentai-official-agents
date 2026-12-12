@@ -108,10 +108,8 @@ class PoliciesTool(ToolBase):
                                             system=TRANSCRIBE_SYSTEM, pictures=[page], max_tokens=6000)
                 except Exception as exc:
                     return {"error": f"The model could not be asked to read page {number}: {exc}"}, "error"
-                if said.refused or said.cut:
-                    unread.append({"place": f"page {number}",
-                                   "reason": "the model refused to read it" if said.refused
-                                   else "its reading was cut short"})
+                if said.refused:
+                    unread.append({"place": f"page {number}", "reason": "the model refused to read it"})
                 pages.append("" if said.refused or str(said).strip().upper() == "NONE" else str(said))
         if not "".join(pages).strip():
             return {"error": loaded.problem or "The policy has no readable text."}, "error"
@@ -134,7 +132,7 @@ class PoliciesTool(ToolBase):
             parsed = parse_json(answer)
             if answer.refused or not isinstance(parsed, dict):
                 unread.append({"place": place, "reason": "the model refused to read it" if answer.refused
-                               else "its answer was cut short" if answer.cut else "its answer was not a JSON object"})
+                               else "its answer was not a JSON object"})
                 continue
             flat, mark = folded(text), decimal_mark(text)
             for name in RULE_NAMES:

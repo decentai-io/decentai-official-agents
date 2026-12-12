@@ -125,7 +125,7 @@ class TestThePackage:
 
     def test_its_manifest_keeps_the_catalog_limits(self, agents):
         manifest = agents["onedrive"].manifest
-        assert manifest["agent_version"] == "3.0.0"
+        assert manifest["agent_version"] == "3.1.0"
         assert 35 <= len(manifest["functions"]) <= 50
         assert len(manifest["agent_description"]) <= 1024
         for start in ("files_search", "files_list", "files_shared_with_me"):
@@ -290,12 +290,12 @@ class TestFiling:
                                                       "folder_path": "/Contracts"}))
         assert result["item"]["name"] == "Riverside office lease 1.pdf" and result["how"] == "one request"
 
-    def test_a_file_given_no_name_is_named_by_its_id_and_its_kind(self, agents, work):
-        """A file comes with no name of its own: the bytes say what it is."""
+    def test_a_file_given_no_name_keeps_its_own(self, agents, work):
+        """A file comes with its name: given no other, it keeps that one."""
         ex, _ = chat(work)
         file = ex.file("anything.pdf", b"%PDF new lease")
         result = ok(call(agents, ex, "files_upload", {"file_id": file, "folder_path": "/Contracts"}))
-        assert result["item"]["name"] == f"{file}.pdf"
+        assert result["item"]["name"] == "anything.pdf"
         refused(call(agents, ex, "files_upload", {"file_id": "f_unknown", "folder_path": "/Contracts"}), "no file")
 
     def test_words_are_saved_as_a_new_file(self, agents, work):

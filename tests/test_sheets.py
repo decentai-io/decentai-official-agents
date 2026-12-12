@@ -106,7 +106,7 @@ class TestThePackage:
 
     def test_the_manifest_is_a_merged_major_version_with_honest_levels(self):
         manifest = json.loads((ROOT / "sheets" / "manifest.json").read_text(encoding="utf-8"))
-        assert manifest["agent_version"] == "3.0.0"
+        assert manifest["agent_version"] == "3.1.0"
         assert len(manifest["agent_description"]) <= 1024
         assert all(len(f["description"]) <= 1024 for f in manifest["functions"])
         levels = {f["id"]: f["level"] for f in manifest["functions"]}
@@ -483,8 +483,8 @@ class TestCombining:
             ("jlt.csv", self.JLT, {"sheet_name": "JLT"})], total_column="Amount")
         assert status == "success", result
         assert result["combined"] == 3 and result["rows"] == 5
-        # A run is given a file's bytes, not its name: a file with no sheet_name is named after its id.
-        deira = ex.refs[1]
+        # A file comes with its name: a file with no sheet_name is named after it.
+        deira = "deira"
         assert result["sheets"] == ["Summary", "All", "Marina", deira, "JLT", "Change Log"]
         assert result["grand_total"] == "1537.50"
         by_source = {f["source"]: f for f in result["sources"]}

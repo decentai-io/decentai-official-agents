@@ -74,7 +74,7 @@ class TestThePackage:
             "watches_close": 1}
         on_a_schedule = [f for f in manifest["functions"] if "on a schedule" in f["description"]]
         assert [f["id"] for f in on_a_schedule] == ["watches_create", "watches_check"]
-        assert manifest["agent_version"] == "3.0.0" and len(manifest["agent_description"]) <= 1024
+        assert manifest["agent_version"] == "3.1.0" and len(manifest["agent_description"]) <= 1024
         for function in manifest["functions"]:
             assert "account" in function["inputs"]["properties"], function["id"]
             assert len(function["description"]) <= 1024, function["id"]

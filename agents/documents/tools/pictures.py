@@ -6,7 +6,7 @@ A PDF page is rendered to an image with pdfium. Every picture goes to the model 
 What came back is kept for this run, by the file's digest, so a page is read once.
 
 What the model read off a picture is never a quote from the file's text: it is marked ``from_picture`` wherever it
-is shown, and a refusal or a reading cut short is said, never passed off as the page being blank.
+is shown, and a refusal is said, never passed off as the page being blank.
 """
 
 from __future__ import annotations
@@ -40,7 +40,6 @@ class Reading:
 
     text: str = ""
     refused: bool = False
-    cut: bool = False
     problem: str = ""
 
     @property
@@ -163,7 +162,7 @@ async def read(call, loaded, numbers: List[int], mode: str = "transcribe") -> Di
             elif reading is None:
                 async with gate:
                     reading = await _asked(call, picture, mode, label)
-                if reading.text and not reading.cut:     # only a whole reading is kept; a failure is asked again
+                if reading.text:     # only a reading is kept; a failure is asked again
                     READ[key] = reading
             readings.append((label, reading))
         return number, readings
@@ -180,9 +179,7 @@ async def _asked(call, picture: bytes, mode: str, label: str) -> Reading:
         return Reading(problem=f"The model could not be asked: {failed}")
     if getattr(said, "refused", False):
         return Reading(refused=True, problem="The model refused to read this picture.")
-    return Reading(text=str(said).strip(), cut=bool(getattr(said, "cut", False)),
-                   problem="The model's reading was cut short: the end of this picture is missing."
-                   if getattr(said, "cut", False) else "")
+    return Reading(text=str(said).strip())
 
 
 def cached(loaded, number: int, mode: str = "transcribe") -> List[Tuple[str, Reading]]:

@@ -10,7 +10,7 @@
   ],
   "agent_id": "note",
   "agent_name": "Note",
-  "agent_version": "3.0.0",
+  "agent_version": "3.1.0",
   "agent_description": "Your working memory across conversations. Save what was decided, find what you wrote last month, summarize a notebook, import or export it as a file. Every note is kept as a record that a member can read and edit themselves. Use it only when someone wants to save, find, summarize, import, export or synchronize notes. Never invent note contents, note refs, file ids or sync results. Every function works inside one notebook, named in its notebook input: a note in another notebook is not found, even by its ref. Ask which notebook to use when one is needed but neither stated nor safely inferable.",
   "functions": [
     {

@@ -10,7 +10,7 @@
   ],
   "agent_id": "gmail",
   "agent_name": "Gmail",
-  "agent_version": "3.0.0",
+  "agent_version": "3.1.0",
   "agent_description": "Find, read, answer, organize and follow up on Gmail. Search with Gmail's own operators, read a conversation whole in any language, hand an attachment over as a file, draft new mail, replies, reply-alls and forwards with files attached, and send only when the user approves. Label, archive, mark, star and trash. A watch reminds the user while a reply is still missing, and an inbox watch hands on every new message once. Several accounts may be connected: account_list names them, and every function takes an optional account (the address): pass it when the user names an inbox or the agent says several are connected. A draft and a watch remember their account. Quote what the mail says; never invent a message, sender, date, address or id. Ids and links are Gmail's own: pass them on unchanged.",
   "network_hosts": [
     "gmail.googleapis.com"
@@ -638,7 +638,7 @@
                 }
               ]
             },
-            "description": "Files to attach, each by its id, or as {id, name} to give the name it goes under (a file given by its id alone is named by its id and its kind)."
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it goes under (a file given by its id alone keeps its own name)."
           },
           "signature": {
             "type": "boolean",
@@ -821,7 +821,7 @@
                 }
               ]
             },
-            "description": "Files to attach, each by its id, or as {id, name} to give the name it goes under (a file given by its id alone is named by its id and its kind)."
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it goes under (a file given by its id alone keeps its own name)."
           },
           "signature": {
             "type": "boolean",
@@ -1000,7 +1000,7 @@
                 }
               ]
             },
-            "description": "Files to attach, each by its id, or as {id, name} to give the name it goes under (a file given by its id alone is named by its id and its kind)."
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it goes under (a file given by its id alone keeps its own name)."
           },
           "include_attachments": {
             "type": "boolean",

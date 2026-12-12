@@ -78,8 +78,8 @@ class Loaded:
 
 
 async def load(call, file_ref: str, pictures_most: int = 4) -> Loaded:
-    """A file by its id; its size checked before it is read, and its parsing done off the agent's loop. A run is given
-    a file's bytes and not its name: it is named by its id, with the extension its bytes say."""
+    """A file by its id; its size checked before it is read, and its parsing done off the agent's loop. It keeps its own
+    name; one with none is named by its id, with the extension its bytes say."""
     path = await call.file(file_ref)
     size = path.stat().st_size
     if size > FILE_MOST:

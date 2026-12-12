@@ -3,7 +3,7 @@
 The account is named by its address: the function's ``account`` input, or the account a draft or a watch was made
 on. Matched exactly first, then by a part of it that names one account only ("work" for ahmed@work.example).
 Unnamed, the only one answers; several are refused, the refusal naming them so the assistant can ask. None kept:
-a member is told to connect one in the space's secrets, unless ``ask`` is False (a status asks nobody).
+the members are asked to connect one, unless ``ask`` is False (a status asks nobody).
 """
 
 from __future__ import annotations

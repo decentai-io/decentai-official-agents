@@ -10,7 +10,7 @@
   ],
   "agent_id": "outlook",
   "agent_name": "Outlook",
-  "agent_version": "3.0.0",
+  "agent_version": "3.1.0",
   "agent_description": "Your Microsoft 365 (work or school) or Outlook.com (personal) mail, calendar and To Do. Read whole conversations and attachments, draft replies, forwards and new mail with files attached and send only on your go-ahead; see your calendar, find a time that suits everyone, and invite, move, cancel or answer meetings; keep your To Do lists; and be told when a reply arrives, new mail lands or a task is ticked off. Several accounts may be connected: account_list names them, and every function takes an optional account (the address), to pass when the person names one or when several are connected. Quote what the mail and the calendar say: never invent a message, sender, date or id. Ids and links are Outlook's own: pass them on unchanged. Recipients and attendees are email addresses: take them from mail or ask, never guess one. When a date is ambiguous (\"Thursday\"), say which date you took. Some features need a work or school account (other people's free/busy, Teams links): on a personal account the agent says so.",
   "network_hosts": [
     "graph.microsoft.com",
@@ -890,7 +890,7 @@
                 }
               ]
             },
-            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone is named by its id and its kind); each at most 8 MiB less 64 KiB."
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone keeps its own name); each at most 8 MiB less 64 KiB."
           }
         }
       },
@@ -1016,7 +1016,7 @@
                 }
               ]
             },
-            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone is named by its id and its kind); each at most 8 MiB less 64 KiB."
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone keeps its own name); each at most 8 MiB less 64 KiB."
           }
         }
       },
@@ -1138,7 +1138,7 @@
                 }
               ]
             },
-            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone is named by its id and its kind); each at most 8 MiB less 64 KiB."
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone keeps its own name); each at most 8 MiB less 64 KiB."
           }
         }
       },
@@ -1241,7 +1241,7 @@
                 }
               ]
             },
-            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone is named by its id and its kind); each at most 8 MiB less 64 KiB.",
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone keeps its own name); each at most 8 MiB less 64 KiB.",
             "minItems": 1
           }
         }

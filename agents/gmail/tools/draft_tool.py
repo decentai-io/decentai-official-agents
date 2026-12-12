@@ -63,8 +63,8 @@ def people(value: Any, what: str) -> list[tuple[str, str]]:
 
 
 async def given_files(call, given: list[Any]) -> list[tuple[str, str, bytes]]:
-    """The files named, each by its id or as {id, name}, read off the loop; each at most FILE_MOST. The file proxy
-    gives bytes only: a file given by its id alone is named by its id and what its bytes say it is."""
+    """The files named, each by its id or as {id, name}, read off the loop; each at most FILE_MOST. A file given by its id alone keeps its own
+    name."""
     files = []
     for one in given or []:
         file, named = (str(one), "")
