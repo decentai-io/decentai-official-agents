@@ -1,7 +1,7 @@
-"""The Dropbox agent (see manifest.yaml).
+"""The Dropbox agent (see manifest.json).
 
 Dropbox API v2 on the shared HTTP client: reads the account (its team
-space too) freely, brings copies into the chat, changes the Dropbox only
+space too) freely, hands copies over as files, changes the Dropbox only
 on approval (uploads, folders, moves and restores at level 2; deletes and
 shares at level 3), and watches folders so a schedule hands on only what
 changed in them.

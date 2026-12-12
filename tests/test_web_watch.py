@@ -54,10 +54,9 @@ class TestThePackage:
     def test_its_ready_names_every_declared_function(self, agents):
         assert probe(agents["web_watch"]) == []
 
-    def test_changed_is_schedulable_at_level_one_without_a_model(self, agents):
+    def test_changed_is_safe_on_a_schedule_at_level_one(self, agents):
         function = agents["web_watch"].function("watches_changed")
-        assert function["schedulable"] is True and function["level"] == 1
-        assert "model" not in function["calls"]
+        assert "Safe to run on a schedule" in function["description"] and function["level"] == 1
         levels = {name: agents["web_watch"].function(name)["level"] for name in (
             "watches_add", "watches_list", "watches_close", "watches_remove", "watches_check_now",
             "feeds_read", "feeds_import")}
@@ -65,7 +64,7 @@ class TestThePackage:
                           "watches_check_now": 0, "feeds_read": 0, "feeds_import": 1}
 
     def test_the_fetch_code_is_the_same_in_both_web_agents(self):
-        """Each program carries only its own folder: the shared code is two identical copies."""
+        """Each program carries only its own directory: the shared code is two identical copies."""
         for name in ("fetch.py", "page_text.py"):
             reader = (ROOT / "web_reader" / "tools" / name).read_bytes()
             watch = (ROOT / "web_watch" / "tools" / name).read_bytes()
@@ -74,8 +73,8 @@ class TestThePackage:
     def test_feeds_was_absorbed(self):
         assert not (ROOT / "feeds").exists()
 
-    def test_the_instructions_send_javascript_and_sign_ins_to_the_browser(self, agents):
-        words = agents["web_watch"].manifest["agent"]["instructions"]
+    def test_the_description_sends_javascript_and_sign_ins_to_the_browser(self, agents):
+        words = agents["web_watch"].manifest["agent_description"]
         assert "JavaScript" in words and "sign-in" in words and "Browser agent" in words
 
 
@@ -118,7 +117,7 @@ class TestPatternWatch:
         ex, provider = make()
         result, status = invoke(agents, ex, "watches_add", {
             "url": url, "kind": "pattern", "pattern": r"Price: (USD"})
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "not a valid regular expression" in result["error"]
         assert "missing )" in result["error"]
         assert records(provider) == {} and web.hits == {}
 
@@ -127,7 +126,7 @@ class TestPatternWatch:
         ex, provider = make()
         started = time.monotonic()
         result, status = invoke(agents, ex, "watches_add", {"url": url, "kind": "pattern", "pattern": r"(a|aa)+$"})
-        assert status == "error" and result["kind"] == "too_slow", result
+        assert status == "error" and "was stopped" in result["error"], result
         assert time.monotonic() - started < 15 and records(provider) == {}
         # The program still answers.
         lamp = web.page("/lamp", product("129.00"))
@@ -188,7 +187,7 @@ class TestContainsWatch:
     def test_a_contains_watch_needs_its_phrase(self, agents, web):
         ex, provider = make()
         result, status = invoke(agents, ex, "watches_add", {"url": web.url + "/news", "kind": "contains"})
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "needs the phrase" in result["error"]
         assert records(provider) == {}
 
 
@@ -256,10 +255,10 @@ class TestPageWatch:
                                b"<script src='/cdn-cgi/challenge-platform/h/b'></script></body></html>")
         ex, provider = make()
         result, status = invoke(agents, ex, "watches_add", {"url": shell, "kind": "page"})
-        assert status == "error" and result["kind"] == "javascript"
+        assert status == "error" and "builds its content with JavaScript" in result["error"]
         assert "Browser agent" in result["error"] and '"needs_browser": true' in result["error"]
         result, status = invoke(agents, ex, "watches_add", {"url": web.url + "/wall", "kind": "page"})
-        assert status == "error" and result["kind"] == "blocked" and "Browser agent" in result["error"]
+        assert status == "error" and "bot check" in result["error"] and "Browser agent" in result["error"]
         assert records(provider) == {}
 
 
@@ -297,7 +296,7 @@ class TestSelectorWatch:
         ex, provider = make()
         result, status = invoke(agents, ex, "watches_add", {"url": web.url + "/x", "kind": "selector",
                                                             "selector": "div[[class"})
-        assert status == "error" and result["kind"] == "invalid" and "selector" in result["error"]
+        assert status == "error" and "selector" in result["error"]
         assert records(provider) == {} and web.hits == {}
 
 
@@ -357,7 +356,7 @@ class TestNumberWatch:
     def test_a_number_watch_needs_to_know_where_the_number_is(self, agents, web):
         ex, _ = make()
         result, status = invoke(agents, ex, "watches_add", {"url": web.url + "/lamp", "kind": "number", "below": 5})
-        assert status == "error" and result["kind"] == "invalid" and web.hits == {}
+        assert status == "error" and "needs to know where the number is" in result["error"] and web.hits == {}
 
     def test_numbers_are_read_in_code(self):
         from agents.web_watch.tools.numbers import number_of
@@ -461,7 +460,7 @@ class TestDelivery:
         assert status == "success" and removed["removed"] is True
         assert list(records(provider)) == [a["watch_ref"]]
         missing, status = invoke(agents, ex, "watches_close", {"watch_ref": "data_999"})
-        assert status == "error" and missing["kind"] == "not_found"
+        assert status == "error" and "There is no watch data_999" in missing["error"]
 
     def test_the_same_watch_twice_is_the_one_watch(self, agents, web):
         url = web.page("/lamp", product("129.00"))
@@ -598,7 +597,7 @@ class TestReadingFeeds:
         url = web.page("/about", "<html><head><title>About</title></head><body>Hi</body></html>")
         ex, _ = make()
         result, status = invoke(agents, ex, "feeds_read", {"url": url})
-        assert status == "error" and result["kind"] == "not_a_feed"
+        assert status == "error" and "advertises no RSS" in result["error"]
         assert "advertises no RSS, Atom or JSON feed" in result["error"] and "/atom.xml" in result["error"]
 
     def test_html_entities_and_a_bare_ampersand_are_read(self, agents, web):
@@ -759,9 +758,9 @@ class TestAddressSafety:
         ex, provider = make()
         result, status = invoke(agents, ex, "watches_add",
                                 {"url": "http://169.254.169.254/latest/meta-data/", "kind": "page"})
-        assert status == "error" and result["kind"] == "forbidden" and "link-local" in result["error"]
+        assert status == "error" and "link-local" in result["error"]
         result, status = invoke(agents, ex, "watches_add", {"url": "http://192.168.0.10/feed.xml", "kind": "feed"})
-        assert status == "error" and result["kind"] == "forbidden" and "private" in result["error"]
+        assert status == "error" and "private" in result["error"]
         assert records(provider) == {}
 
     def test_loopback_is_refused_without_the_test_variable(self, agents, monkeypatch):
@@ -771,7 +770,7 @@ class TestAddressSafety:
             url = stub.page("/lamp", product("129.00"))
             ex, _ = make()
             result, status = invoke(agents, ex, "watches_add", {"url": url, "kind": "page"})
-            assert status == "error" and result["kind"] == "forbidden"
+            assert status == "error" and "Only public internet addresses" in result["error"]
             assert "loopback" in result["error"] and stub.hits == {}
         finally:
             stub.stop()
@@ -780,7 +779,7 @@ class TestAddressSafety:
         page = web.page("/", page_advertising("http://10.0.0.1/feed.xml"))
         ex, provider = make()
         result, status = invoke(agents, ex, "watches_add", {"url": page, "kind": "feed"})
-        assert status == "error" and result["kind"] == "forbidden" and "10.0.0.1" in result["error"]
+        assert status == "error" and "10.0.0.1" in result["error"]
         assert records(provider) == {}
 
     def test_a_redirect_to_a_private_address_is_a_problem_not_a_change(self, agents, web):

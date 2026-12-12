@@ -1,4 +1,4 @@
-"""Drafts: prepared in Gmail with any files of the chat's attached, recorded on the platform, and sent only by a
+"""Drafts: prepared in Gmail with any files given attached, kept as the agent's records, and sent only by a
 separate level-3 call whose success is Gmail's word alone. A send with no answer is ``unknown`` and never sent again.
 """
 
@@ -62,17 +62,21 @@ def people(value: Any, what: str) -> list[tuple[str, str]]:
     return found
 
 
-async def chat_files(call, refs: list[Any]) -> list[tuple[str, str, bytes]]:
-    """The chat's files named, read off the loop; each at most FILE_MOST."""
+async def given_files(call, given: list[Any]) -> list[tuple[str, str, bytes]]:
+    """The files named, each by its id or as {id, name}, read off the loop; each at most FILE_MOST. The file proxy
+    gives bytes only: a file given by its id alone is named by its id and what its bytes say it is."""
     files = []
-    for ref in refs or []:
+    for one in given or []:
+        file, named = (str(one), "")
+        if isinstance(one, dict):
+            file, named = str(one.get("id") or ""), str(one.get("name") or "")
         try:
-            path = await call.file(str(ref))
+            path = await call.file(file, name=named)
         except ResourceDenied:
-            raise Refused(f"{ref} is not a file of this chat's: attach it to the chat, or save it there first.")
+            raise Refused(f"{file} is no file of this space's: attach it first, or hand it over from another agent.")
         size = path.stat().st_size
         if size > FILE_MOST:
-            raise Refused(f"{path.name} is {human_size(size)}; a chat file is at most {human_size(FILE_MOST)}.",
+            raise Refused(f"{path.name} is {human_size(size)}; a file is at most {human_size(FILE_MOST)}.",
                           "too_large")
         files.append((safe_name(path.name), mime_type(path.name), await asyncio.to_thread(path.read_bytes)))
     return files
@@ -123,7 +127,7 @@ class DraftTool(ToolBase):
         try:
             to = people(call.inputs["to"], "to")
             cc, bcc = people(call.inputs.get("cc"), "cc"), people(call.inputs.get("bcc"), "bcc")
-            files = await chat_files(call, call.inputs.get("attachments") or [])
+            files = await given_files(call, call.inputs.get("attachments") or [])
             held_to_gmail(files)
             name, address, signature = await sender_for(client, str(call.inputs.get("from") or ""))
             signature = signature if call.inputs.get("signature", True) else ""
@@ -162,7 +166,7 @@ class DraftTool(ToolBase):
                 if not cc:
                     raise Refused("Everyone on that message is this account itself: say who the reply is to.")
                 to, cc = cc[:1], cc[1:]
-            files = await chat_files(call, call.inputs.get("attachments") or [])
+            files = await given_files(call, call.inputs.get("attachments") or [])
             held_to_gmail(files)
             # Answered from the address the message was sent to, as Gmail does: To before Cc.
             addressed = [a.lower() for _, a in addresses(header(target, "To")) + addresses(header(target, "Cc"))]
@@ -208,7 +212,7 @@ class DraftTool(ToolBase):
                 for item in attached:
                     files.append((item["filename"], item["mime_type"],
                                   await self._original_file(client, original, item)))
-            files += await chat_files(call, call.inputs.get("attachments") or [])
+            files += await given_files(call, call.inputs.get("attachments") or [])
             held_to_gmail(files)
             name, address, signature = await sender_for(client, str(call.inputs.get("from") or ""))
             signature = signature if call.inputs.get("signature", True) else ""

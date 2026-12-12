@@ -1,7 +1,7 @@
-"""The Mail agent (see manifest.yaml).
+"""The Mail agent (see manifest.json).
 
 Stateless: every call signs in to the account's own mail server, does its work off the agent's loop, and signs out.
-What is kept is kept by the platform: drafts, their attached files, and watches, as records.
+What is kept is kept as the agent's records: drafts (naming their attached files by id) and watches.
 """
 
 from standard import AgentBase

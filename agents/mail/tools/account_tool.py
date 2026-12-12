@@ -27,8 +27,8 @@ async def account_for(call, account=None, ask=True):
 
 
 def failure(exc: MailError):
-    """A MailError as the error result the assistant reads: the kind travels so it can tell a refused sign-in from a
-    refusal of the platform's from an outcome nobody knows."""
+    """A MailError as the error result the assistant reads: its words tell a refused sign-in from a connection that
+    was not let through from an outcome nobody knows."""
     return {"error": exc.message, "kind": exc.kind}, "error"
 
 

@@ -1,5 +1,5 @@
-"""Finding and reading mail: Gmail's own search, a thread whole, a long message page by page, an attachment saved
-into the chat."""
+"""Finding and reading mail: Gmail's own search, a thread whole, a long message page by page, an attachment handed
+over as a file."""
 
 from pathlib import PurePosixPath
 
@@ -140,7 +140,7 @@ class SearchTool(ToolBase):
         address = await client.address()
         if size > FILE_MOST:
             return {"error": f"{filename} is {human_size(size)} ({size:,} bytes); at most {human_size(FILE_MOST)} "
-                             f"({FILE_MOST:,} bytes) can be brought into the chat, so it was not downloaded. Open it "
+                             f"({FILE_MOST:,} bytes) can be handed over as a file, so it was not downloaded. Open it "
                              f"in Gmail: {link(address, message_id)}",
                     "kind": "too_large", "size": size, "limit": FILE_MOST}, "error"
         try:
@@ -151,8 +151,8 @@ class SearchTool(ToolBase):
         except HttpError as failed:
             return failed.answer()
         if len(raw) > FILE_MOST:
-            return {"error": f"{filename} is {human_size(len(raw))}; at most {human_size(FILE_MOST)} can be brought "
-                             f"into the chat. Open it in Gmail: {link(address, message_id)}",
+            return {"error": f"{filename} is {human_size(len(raw))}; at most {human_size(FILE_MOST)} can be handed "
+                             f"over as a file. Open it in Gmail: {link(address, message_id)}",
                     "kind": "too_large", "size": len(raw), "limit": FILE_MOST}, "error"
         if not raw and size:
             return {"error": "Gmail returned the attachment empty.", "kind": "http"}, "error"

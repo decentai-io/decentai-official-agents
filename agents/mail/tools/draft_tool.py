@@ -1,11 +1,11 @@
-"""Drafts: kept on the platform, shown to the person, and sent only on a separate level-3 call whose success is the
+"""Drafts: kept as the agent's records, shown to the person, and sent only on a separate level-3 call whose success is the
 mail server's word alone.
 
 A draft is a record here and not a message in the account's Drafts folder: what is sent is what the person was
-shown, letter for letter. Its words and recipients are kept encrypted (``values``); files attached from the chat are
-kept as the agent's own files until it is sent.
+shown, letter for letter. Its words and recipients are kept encrypted (``values``); the files attached are
+named by their ids, and read again when it is sent.
 
-**Sent once.** A draft is claimed before it is handed over: in this process (two calls of one chat at once) and in
+**Sent once.** A draft is claimed before it is handed over: in this process (two calls of one session at once) and in
 its record (status ``sending``, written before the first byte goes). Only a ``prepared`` draft is sent; one that
 was refused with nothing sent goes back to ``prepared``; one whose outcome is unknown is never sent again here. Its
 Message-ID is chosen when it is drafted, so even a copy sent by some other way is the same message to every server.
@@ -13,7 +13,7 @@ Message-ID is chosen when it is drafted, so even a copy sent by some other way i
 
 from __future__ import annotations
 
-from pathlib import Path
+import mimetypes
 
 from standard import ResourceDenied, ToolBase
 from standard.http import FILE_MOST, human_size
@@ -51,32 +51,30 @@ class DraftTool(ToolBase):
 
     # -- what the person attaches -----------------------------------------------------------------------------------
     async def _kept_files(self, call, already: int = 0):
-        """The chat's files named in ``attachments``, kept as this agent's files: [{ref, name, size}], or the error
-        result. Refused, with the numbers, when they come to more than one message carries."""
-        given = [str(p) for p in call.inputs.get("attachments") or []]
+        """The files named in ``attachments``, each by its id (or as {id, name}): [{id, name, size}], or the error
+        result. A file comes with no name of its own: one given none is named by its id and what its bytes say it
+        is. Refused, with the numbers, when they come to more than one message carries."""
         found, total = [], already
-        for path in given:
+        for one in call.inputs.get("attachments") or []:
+            file, named = (str(one.get("id") or ""), str(one.get("name") or "")) if isinstance(one, dict) \
+                else (str(one), "")
             try:
-                local = await call.file(path)
+                local = await call.file(file, name=named)
             except ResourceDenied:
-                return None, ({"error": f"{path} is not a file of this chat: attach it to the chat first.",
-                               "kind": "not_found"}, "error")
+                return None, ({"error": f"There is no file {file} that this call may read: give the id of a file "
+                                        f"shared with this space.", "kind": "not_found"}, "error")
             data = local.read_bytes()
             if len(data) > FILE_MOST:
-                return None, ({"error": f"{local.name} is {human_size(len(data))}; a chat file is at most "
+                return None, ({"error": f"{local.name} is {human_size(len(data))}; a file attached here is at most "
                                         f"{human_size(FILE_MOST)}.", "kind": "too_large"}, "error")
             total += len(data)
-            found.append((local.name, data))
+            found.append((file, local.name, len(data)))
         if total > ATTACH_MOST:
             return None, ({"error": f"The attachments come to {human_size(total)}; one message carries at most "
                                     f"{human_size(ATTACH_MOST)} of files (most providers refuse more than 25 MB once "
                                     f"encoded). Nothing was drafted: send fewer, or share a link instead.",
                            "kind": "too_large", "size": total, "limit": ATTACH_MOST}, "error")
-        kept = []
-        for name, data in found:
-            ref = await call.records.create_file("attachment", name, data)
-            kept.append({"ref": ref, "name": name, "size": len(data)})
-        return kept, None
+        return [{"id": file, "name": name, "size": size} for file, name, size in found], None
 
     async def _drafted(self, call, account, fields, kept, extra_names=()):
         ref = await call.records.create("draft", {
@@ -197,11 +195,12 @@ class DraftTool(ToolBase):
         files = []
         for kept in ((fields.get("attachments") or {}).get("files") or []):
             try:
-                read = await call.records.read("attachment", kept["ref"])
+                local = await call.file(str(kept["id"]), name=str(kept.get("name") or ""))
             except ResourceDenied as exc:
-                return {"error": f"The attached file {kept.get('name')} is no longer kept: {exc}. Nothing was sent.",
-                        "kind": "not_found"}, "error"
-            files.append((kept["name"], str(read.get("type") or ""), (Path.cwd() / read["path"]).read_bytes()))
+                return {"error": f"The attached file {kept.get('name')} can no longer be read: {exc}. Nothing was "
+                                 f"sent.", "kind": "not_found"}, "error"
+            name = str(kept.get("name") or local.name)
+            files.append((name, mimetypes.guess_type(name)[0] or "", local.read_bytes()))
         if fields.get("forward_of"):
             def original():
                 with Mailbox(account) as mailbox:

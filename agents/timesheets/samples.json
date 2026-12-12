@@ -1,0 +1,259 @@
+{
+  "story": "Sidra Office Supplies — Lina's week of 7 September across three projects, with Wednesday short.",
+  "files": [],
+  "records": [
+    {
+      "ref": "project_1",
+      "kind": "project",
+      "keys": {
+        "code": "SHOW",
+        "name": "Harbourline showroom fit-out",
+        "client": "Harbourline",
+        "billable": "yes",
+        "status": "active",
+        "budget_hours": "60"
+      },
+      "values": {}
+    },
+    {
+      "ref": "project_2",
+      "kind": "project",
+      "keys": {
+        "code": "MOVE",
+        "name": "Riverside office move",
+        "billable": "no",
+        "status": "active"
+      },
+      "values": {}
+    },
+    {
+      "ref": "project_3",
+      "kind": "project",
+      "keys": {
+        "code": "ADMIN",
+        "name": "Admin and internal",
+        "billable": "no",
+        "status": "active"
+      },
+      "values": {}
+    },
+    {
+      "ref": "rule_4",
+      "kind": "rule",
+      "keys": {
+        "match": "Harbourline",
+        "field": "title",
+        "project_code": "SHOW"
+      },
+      "values": {}
+    },
+    {
+      "ref": "rule_5",
+      "kind": "rule",
+      "keys": {
+        "match": "harbourline.example",
+        "field": "attendee",
+        "project_code": "SHOW"
+      },
+      "values": {}
+    },
+    {
+      "ref": "rule_6",
+      "kind": "rule",
+      "keys": {
+        "match": "Northlight",
+        "field": "title",
+        "project_code": "SHOW"
+      },
+      "values": {}
+    },
+    {
+      "ref": "rule_7",
+      "kind": "rule",
+      "keys": {
+        "match": "Riverside",
+        "field": "title",
+        "project_code": "MOVE"
+      },
+      "values": {}
+    },
+    {
+      "ref": "rule_8",
+      "kind": "rule",
+      "keys": {
+        "match": "stand-up",
+        "field": "title",
+        "project_code": "ADMIN"
+      },
+      "values": {}
+    },
+    {
+      "ref": "entry_9",
+      "kind": "entry",
+      "keys": {
+        "date": "2026-09-07",
+        "week": "2026-W37",
+        "project_code": "ADMIN",
+        "hours": "0.50",
+        "note": "Ops stand-up",
+        "source": "manual",
+        "status": "draft"
+      },
+      "values": {}
+    },
+    {
+      "ref": "entry_10",
+      "kind": "entry",
+      "keys": {
+        "date": "2026-09-07",
+        "week": "2026-W37",
+        "project_code": "SHOW",
+        "hours": "3.50",
+        "note": "Showroom layout review with Dana",
+        "source": "manual",
+        "status": "draft"
+      },
+      "values": {}
+    },
+    {
+      "ref": "entry_11",
+      "kind": "entry",
+      "keys": {
+        "date": "2026-09-07",
+        "week": "2026-W37",
+        "project_code": "MOVE",
+        "hours": "2.00",
+        "note": "Movers' quotes compared",
+        "source": "manual",
+        "status": "draft"
+      },
+      "values": {}
+    },
+    {
+      "ref": "entry_12",
+      "kind": "entry",
+      "keys": {
+        "date": "2026-09-07",
+        "week": "2026-W37",
+        "project_code": "SHOW",
+        "hours": "2.00",
+        "note": "Furniture schedule",
+        "source": "manual",
+        "status": "draft"
+      },
+      "values": {}
+    },
+    {
+      "ref": "entry_13",
+      "kind": "entry",
+      "keys": {
+        "date": "2026-09-08",
+        "week": "2026-W37",
+        "project_code": "ADMIN",
+        "hours": "0.50",
+        "note": "Ops stand-up",
+        "source": "manual",
+        "status": "draft"
+      },
+      "values": {}
+    },
+    {
+      "ref": "entry_14",
+      "kind": "entry",
+      "keys": {
+        "date": "2026-09-08",
+        "week": "2026-W37",
+        "project_code": "SHOW",
+        "hours": "1.00",
+        "note": "Supplier call with Northlight Seating",
+        "source": "manual",
+        "status": "draft"
+      },
+      "values": {}
+    },
+    {
+      "ref": "entry_15",
+      "kind": "entry",
+      "keys": {
+        "date": "2026-09-08",
+        "week": "2026-W37",
+        "project_code": "SHOW",
+        "hours": "5.00",
+        "note": "Showroom drawings",
+        "source": "manual",
+        "status": "draft"
+      },
+      "values": {}
+    },
+    {
+      "ref": "entry_16",
+      "kind": "entry",
+      "keys": {
+        "date": "2026-09-08",
+        "week": "2026-W37",
+        "project_code": "MOVE",
+        "hours": "1.50",
+        "note": "Lease notice letter drafted",
+        "source": "manual",
+        "status": "draft"
+      },
+      "values": {}
+    },
+    {
+      "ref": "entry_17",
+      "kind": "entry",
+      "keys": {
+        "date": "2026-09-09",
+        "week": "2026-W37",
+        "project_code": "ADMIN",
+        "hours": "0.50",
+        "note": "Ops stand-up",
+        "source": "manual",
+        "status": "draft"
+      },
+      "values": {}
+    },
+    {
+      "ref": "entry_18",
+      "kind": "entry",
+      "keys": {
+        "date": "2026-09-09",
+        "week": "2026-W37",
+        "project_code": "MOVE",
+        "hours": "1.50",
+        "note": "Walk-through at the new unit",
+        "source": "manual",
+        "status": "draft"
+      },
+      "values": {}
+    },
+    {
+      "ref": "entry_19",
+      "kind": "entry",
+      "keys": {
+        "date": "2026-09-10",
+        "week": "2026-W37",
+        "project_code": "ADMIN",
+        "hours": "0.50",
+        "note": "Ops stand-up",
+        "source": "manual",
+        "status": "draft"
+      },
+      "values": {}
+    },
+    {
+      "ref": "entry_20",
+      "kind": "entry",
+      "keys": {
+        "date": "2026-09-10",
+        "week": "2026-W37",
+        "project_code": "SHOW",
+        "hours": "7.50",
+        "note": "Site visit and snag list",
+        "source": "manual",
+        "status": "draft"
+      },
+      "values": {}
+    }
+  ]
+}

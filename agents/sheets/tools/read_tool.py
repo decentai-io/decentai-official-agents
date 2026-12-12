@@ -10,7 +10,7 @@ class ReadTool(ToolBase):
     async def inspect(self, call):
         try:
             header = call.inputs.get("header_row")
-            book = await load(call, "source", str(call.inputs["file_ref"]), str(call.inputs.get("sheet") or ""),
+            book = await load(call, str(call.inputs["file_ref"]), str(call.inputs.get("sheet") or ""),
                               int(header) if header else None)
         except Exception as exc:
             return failed(exc)

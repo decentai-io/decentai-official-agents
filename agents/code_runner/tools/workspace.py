@@ -1,15 +1,15 @@
-"""Where one program runs: a folder made for it, holding the person's files and the program, and gone when the call
+"""Where one program runs: a directory made for it, holding the person's files and the program, and gone when the call
 ends.
 
 The program is a process of its own, and it is given as little as it needs:
 
-- **A clean environment.** Only ``PATH``, ``HOME`` (a folder of its run's own), the way out (the proxy variables),
+- **A clean environment.** Only ``PATH``, ``HOME`` (a directory of its run's own), the way out (the proxy variables),
   the tokens the person granted it, and the few variables Python reads to find its packages and print UTF-8. Nothing
   of the agent's own environment reaches it.
-- **A folder of its own.** It starts in an empty working folder made for this run; its home and the packages
-  installed for it are beside that, in the same private folder, and all of it is removed when the call ends. The
-  runs' folders sit in one folder that can be passed through but not listed, so a program finds no other run's
-  folder by looking.
+- **A directory of its own.** It starts in an empty working directory made for this run; its home and the packages
+  installed for it are beside that, in the same private directory, and all of it is removed when the call ends. The
+  runs' directories sit in one directory that can be passed through but not listed, so a program finds no other run's
+  directory by looking.
 - **Limits** (``resource.setrlimit``, set in the child before it starts): its memory, the size of a file it writes,
   its open files and its processes. A program past its memory gets a ``MemoryError`` instead of taking the agent's
   whole process down with it (the sandbox ends every process of a group together when one runs out).
@@ -19,9 +19,9 @@ The program is a process of its own, and it is given as little as it needs:
 It cannot run as another user: the sandbox maps one user into each process's jail, so ``os.setuid`` to anyone else
 is refused there (EPERM: the jail's one user has no capabilities in its namespace), and a nested user namespace
 (``unshare``, ``clone`` with namespace flags) and ``ptrace`` are refused by the jail's seccomp policy. So a program is
-the agent's own user: what another call of the same chat has in its own folder is kept from it by an unlistable
-folder and a random name, not by the system's permissions; a program that set out to could change the folder's
-mode back. It is the same person's files, in one chat's process (agents.md §1), and nothing of another chat's.
+the agent's own user: what another call of the same run has in its own directory is kept from it by an unlistable
+directory and a random name, not by the system's permissions; a program that set out to could change the directory's
+mode back. It is the same session's files, in one run, and nothing of another session's.
 """
 
 import asyncio
@@ -42,6 +42,9 @@ PROGRAM = "program.py"
 SAFE_RE = re.compile(r"[^\w.()\[\] -]+")
 PROXY_NAMES = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "all_proxy",
                "no_proxy")
+#: The package index, where pip installs a package from that the agent doesn't carry: two of the agent's hosts
+#: (network_hosts in manifest.json).
+INDEX = ["pypi.org", "files.pythonhosted.org"]
 #: Where the packages the program carries are: ``site/`` at the program's root, beside ``agents/`` (publish/build.py).
 #: In the tests, where there is none, the interpreter's own.
 SITE = Path(__file__).resolve().parents[3] / "site"
@@ -97,8 +100,8 @@ class Limits:
     """What a run may use, set in the child before the program starts. Each can be changed by the agent's
     environment: DECENTAI_CODE_MEMORY_MIB, DECENTAI_CODE_FILE_MIB."""
 
-    #: The sandbox gives a process 1 GiB by default, and the files written in its /tmp count in it: the program's
-    #: share leaves the agent and the files room, so that a program past its memory fails alone.
+    #: The manifest asks for 1 GiB for a run (memory_mib), and the files written in its /tmp count in it: the
+    #: program's share leaves the agent and the files room, so that a program past its memory fails alone.
     MEMORY_MIB = 640
     FILE_MIB = 256
     FILES_OPEN = 512
@@ -148,9 +151,9 @@ class NotInstalled(Exception):
 
 
 class Packages:
-    """The packages the person allowed with a program, installed for this call alone once the package index is open
-    for it (network.open): wheels only, never a package built (and its code run) on the way in. Python and pip are
-    the sandbox base's."""
+    """The packages the person allowed with a program, installed for this call alone from the package index (two of
+    the agent's hosts): wheels only, never a package built (and its code run) on the way in. Python and pip are the
+    sandbox base's."""
 
     SECONDS = 600
     SAID_CHARS = 600
@@ -162,20 +165,20 @@ class Packages:
 
     @classmethod
     async def install(cls, packages: List[str], workspace: "Workspace") -> str:
-        """The folder they are in, for the program's ``PYTHONPATH``."""
+        """The directory they are in, for the program's ``PYTHONPATH``."""
         named = hashlib.sha256("\n".join(sorted(packages)).encode("utf-8")).hexdigest()[:16]
-        folder = workspace.base / "packages" / named
-        finished = folder / ".installed"
+        directory = workspace.base / "packages" / named
+        finished = directory / ".installed"
         if finished.exists():
-            return str(folder)
-        shutil.rmtree(folder, ignore_errors=True)
-        folder.mkdir(parents=True)
+            return str(directory)
+        shutil.rmtree(directory, ignore_errors=True)
+        directory.mkdir(parents=True)
         # pip's settings (PIP_*) are the agent's to give; nothing else of its environment.
         environment = {**workspace.environment(None, {}),
                        **{k: v for k, v in os.environ.items() if k.startswith("PIP_")}}
         process = await asyncio.create_subprocess_exec(
             sys.executable, "-m", "pip", "install", "--quiet", "--no-input", "--disable-pip-version-check",
-            "--no-cache-dir", "--only-binary=:all:", "--target", str(folder), "--", *packages,
+            "--no-cache-dir", "--only-binary=:all:", "--target", str(directory), "--", *packages,
             cwd=str(workspace.base), env=environment,
             stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         try:
@@ -190,14 +193,14 @@ class Packages:
         if process.returncode != 0:
             raise NotInstalled(cls._words(said))
         finished.touch()
-        return str(folder)
+        return str(directory)
 
     @classmethod
     def _words(cls, said: bytes) -> str:
-        """What pip said. The proxy's address may carry this worker's pass, which is nobody's to read."""
+        """What pip said. The proxy's address may carry this run's pass, which is nobody's to read."""
         text = said.decode("utf-8", "replace").strip()
         for value in Workspace._hidden({}):
-            text = text.replace(value, "the platform's proxy")
+            text = text.replace(value, "the network proxy")
         return text[-cls.SAID_CHARS:] or "pip failed and said nothing."
 
 
@@ -206,14 +209,14 @@ class Workspace:
     #: are.
     HEAD_CHARS = 6000
     TAIL_CHARS = 3000
-    #: What is handed back of what it made: ten files, each at most what a chat file can be.
+    #: What is handed back of what it made: ten files, each at most what this agent hands back.
     FILES_MAX = 10
     FILE_MAX_BYTES = FILE_MOST
 
     def __init__(self):
         unguarded()
         self.base = Path(tempfile.mkdtemp(prefix="code-", dir=self.runs()))  # 0700: the agent's alone
-        self.folder = self.base / "work"
+        self.directory = self.base / "work"
         self.home = self.base / "home"
         self.said = self.base / "output.txt"
         self.limits = Limits()
@@ -221,20 +224,20 @@ class Workspace:
 
     @staticmethod
     def runs() -> str:
-        """The folder every run's folder is made in: its owner may pass through it and make folders in it, but not
-        list it (0300), so a run's folder is found only by its random name."""
-        folder = Path(tempfile.gettempdir()) / f"code-runs-{os.getpid()}"
+        """The directory every run's directory is made in: its owner may pass through it and make directories in it, but not
+        list it (0300), so a run's directory is found only by its random name."""
+        directory = Path(tempfile.gettempdir()) / f"code-runs-{os.getpid()}"
         try:
-            folder.mkdir(mode=0o700, exist_ok=True)
+            directory.mkdir(mode=0o700, exist_ok=True)
             if os.name != "nt":
-                os.chmod(folder, 0o300)
+                os.chmod(directory, 0o300)
         except OSError:
             return tempfile.gettempdir()
-        return str(folder)
+        return str(directory)
 
     @staticmethod
     def name(filename: str, taken: List[str]) -> str:
-        """A file's own name, made safe to lie in the working folder: no folder before it, nothing a shell reads,
+        """A file's own name, made safe to lie in the working directory: no directory before it, nothing a shell reads,
         and not the program's or another file's. Letters of any script are kept."""
         name = SAFE_RE.sub("_", Path(str(filename or "").replace("\\", "/")).name).strip(" .") or "file"
         stem, dot, ending = name.rpartition(".")
@@ -247,20 +250,20 @@ class Workspace:
         return candidate
 
     def fill(self, files: Dict[str, bytes], code: str) -> None:
-        """The folders as a run finds them: the person's files and the program, an empty home, and nothing an
+        """The directories as a run finds them: the person's files and the program, an empty home, and nothing an
         earlier run left."""
-        for folder in (self.folder, self.home):
-            shutil.rmtree(folder, ignore_errors=True)
-            folder.mkdir(parents=True)
+        for directory in (self.directory, self.home):
+            shutil.rmtree(directory, ignore_errors=True)
+            directory.mkdir(parents=True)
         for name, content in files.items():
-            (self.folder / name).write_bytes(content)
-        (self.folder / PROGRAM).write_text(code, encoding="utf-8")
+            (self.directory / name).write_bytes(content)
+        (self.directory / PROGRAM).write_text(code, encoding="utf-8")
         self._before = self._listing()
 
     def _listing(self) -> Dict[str, tuple]:
         found = {}
-        for path in self.folder.rglob("*"):
-            relative = path.relative_to(self.folder)
+        for path in self.directory.rglob("*"):
+            relative = path.relative_to(self.directory)
             if path.is_file() and not path.is_symlink() and "__pycache__" not in relative.parts \
                     and not any(part.startswith(".") for part in relative.parts):
                 stat = path.stat()
@@ -289,14 +292,14 @@ class Workspace:
         }
 
     async def run(self, packages: Optional[str], secrets: Dict[str, str], seconds: float) -> Ran:
-        """The program, run to its end or to ``seconds``. ``packages`` is the folder the packages installed for it
+        """The program, run to its end or to ``seconds``. ``packages`` is the directory the packages installed for it
         are in (``Packages``); ``secrets`` reach the program as its environment and are taken out of what it
         printed."""
         timed_out = False
         posix = os.name != "nt"
         with open(self.said, "wb") as said:
             process = await asyncio.create_subprocess_exec(
-                sys.executable, "-B", "-s", PROGRAM, cwd=str(self.folder),
+                sys.executable, "-B", "-s", PROGRAM, cwd=str(self.directory),
                 env=self.environment(packages, secrets), stdin=asyncio.subprocess.DEVNULL,
                 stdout=said, stderr=asyncio.subprocess.STDOUT,
                 # A group of its own, so that what the program started ends with it; and its limits.
@@ -351,19 +354,19 @@ class Workspace:
     def made(self) -> List[Path]:
         """The files the run made or changed, by name."""
         after = self._listing()
-        return [self.folder / name for name in sorted(after)
+        return [self.directory / name for name in sorted(after)
                 if name != PROGRAM and after[name] != self._before.get(name)]
 
     def kept(self) -> Tuple[List[Path], List[str]]:
-        """What of what it made is handed back, and what is not, each with why: past the tenth, or larger than a
-        chat file can be (its size said)."""
+        """What of what it made is handed back, and what is not, each with why: past the tenth, or larger than this
+        agent hands back (its size said)."""
         handed, left = [], []
         for path in self.made():
             size = path.stat().st_size
-            named = path.relative_to(self.folder).as_posix()
+            named = path.relative_to(self.directory).as_posix()
             if size > self.FILE_MAX_BYTES:
-                left.append(f"{named}: {human_size(size)}, more than the {human_size(self.FILE_MAX_BYTES)} a chat "
-                            f"file can be")
+                left.append(f"{named}: {human_size(size)}, more than the {human_size(self.FILE_MAX_BYTES)} this "
+                            f"agent hands back")
             elif len(handed) >= self.FILES_MAX:
                 left.append(f"{named}: past the {self.FILES_MAX} files one run hands back")
             else:

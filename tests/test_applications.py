@@ -46,20 +46,26 @@ PASSPORT_OK = pdf_with_text(["PASSPORT", "Number P7654321", f"Expiry {EXPIRY_OK}
 PASSPORT_SOON = pdf_with_text(["PASSPORT", "Number P0000001", f"Expiry {EXPIRY_SOON}"])
 
 
+#: A passport the model misreads on purpose: its text is PASSPORT_OK's, and one line more.
+PASSPORT_MISREAD = pdf_with_text(["PASSPORT", "Number P7654321", f"Expiry {EXPIRY_OK}", "Copy"])
+
+
 async def model(messages, max_tokens, pictures):
-    """The chat's model, scripted: reads a PDF by its text, a photo by
-    its pixels, and misreads one number on purpose."""
+    """The session's model, scripted: reads a PDF by its text, a photo by
+    its pixels, and misreads one number on purpose. A run is given a
+    file's bytes and not its name, so the model tells the passports
+    apart by what their text says."""
     prompt = messages[-1]["text"]
     if pictures:
         model.pictures.append(pictures)
         return json.dumps({"passport_number": "P9988776", "expiry": EXPIRY_OK})
-    if "DOCUMENT (passport-soon.pdf)" in prompt:
+    if "Number P0000001" in prompt:
         return json.dumps({"passport_number": "P0000001", "expiry": EXPIRY_SOON})
-    if "DOCUMENT (passport.pdf)" in prompt:
-        return json.dumps({"passport_number": "P7654321", "expiry": EXPIRY_OK})
-    if "DOCUMENT (passport-misread.pdf)" in prompt:
+    if "Copy" in prompt:
         # The number is not what the document says: assumed, not verified.
         return json.dumps({"passport_number": "P7654329", "expiry": EXPIRY_OK})
+    if "Number P7654321" in prompt:
+        return json.dumps({"passport_number": "P7654321", "expiry": EXPIRY_OK})
     return "{}"
 
 
@@ -183,7 +189,7 @@ class TestDocuments:
         assert refused["accepted"] is False
         assert refused["problems"] == ["The passport must be valid for at least six months after the return date."]
         assert refused["document"]["read"]["expiry"] == {"value": EXPIRY_SOON, "status": "verified"}
-        assert not provider.data.get("attachment") and not provider.files.get("document")
+        assert not provider.data.get("attachment")
 
         # A valid one: verified from the text, recorded, and the form moves on.
         good = ex.file("passport.pdf", PASSPORT_OK)
@@ -195,9 +201,10 @@ class TestDocuments:
         assert document["read"]["passport_number"] == {"value": "P7654321", "status": "verified"}
         assert accepted["next"]["step"]["field"] == "itinerary"
         [kept] = provider.data["attachment"].values()
-        # The document handed in is kept with the application, by a ref of its own.
-        assert kept["keys"]["file_ref"] == document["file_ref"]
-        assert provider.files["document"][document["file_ref"]]["content"] == PASSPORT_OK
+        # The file the person attached is kept with the application, by its id: never handed over again.
+        assert kept["keys"]["file_ref"] == document["file_ref"] == good
+        assert ex.files[good]["content"] == PASSPORT_OK
+        assert not [f for f in ex.files if f.startswith("f_")] and "files" not in accepted
         assert json.loads(kept["values"]["read"])["expiry"]["status"] == "verified"
 
     def test_a_reading_the_text_does_not_carry_is_assumed_not_verified(self, agents):
@@ -205,7 +212,7 @@ class TestDocuments:
         ref = started(agents, ex)
         for field, value in TRIP:
             answer(agents, ex, ref, field, value)
-        misread = ex.file("passport-misread.pdf", PASSPORT_OK)
+        misread = ex.file("passport-misread.pdf", PASSPORT_MISREAD)
         accepted, _ = invoke(agents, ex, "applications_attach",
                              {"application_ref": ref, "field": "passport", "file_ref": misread})
         assert accepted["accepted"] is True
@@ -247,7 +254,7 @@ class TestTheAgentAsks:
             "Omar Haddad", "SO-12345", "Riyadh, Saudi Arabia", DEPARTURE,
             "too soon",            # refused: not a date — asked again
             RETURN, "Client visit", "3450.50", "dana@sidra.example",
-            "PASSPORT_FILE",       # the attach button: a file ref comes back
+            "PASSPORT_FILE",       # the question for a file: a file's id comes back
             "skip",                # the optional itinerary
         ])
         asked = []
@@ -276,8 +283,8 @@ class TestTheAgentAsks:
         assert [o["field"] for o in refused] == ["return_date"]
         assert "YYYY-MM-DD" in refused[0]["problems"][0]
 
-        # The cards had the right shape: choices as buttons, a date's
-        # format in the question, the passport as an attach button.
+        # The questions had the right shape: choices to pick from, a
+        # date's format in the question, the passport as a file.
         purpose = next(q for q in asked if q[0].startswith("What is the trip for"))
         assert purpose[1] == ["Client visit", "Conference", "Training", "Other"]
         departure = next(q for q in asked if q[0].startswith("Departure date"))
@@ -290,9 +297,9 @@ class TestTheAgentAsks:
         assert review["ready"] is True and review["missing"] == []
         assert review["documents"][0]["read"]["expiry"]["status"] == "verified"
 
-    def test_a_declined_card_is_reported_as_a_decline(self, agents):
-        """The runtime answers null when the person declined the card: that
-        is a decline, said as one, with nothing recorded."""
+    def test_a_declined_question_is_reported_as_a_decline(self, agents):
+        """The question taken back with nobody's answer: that is a
+        decline, said as one, with nothing recorded."""
         ex, provider = make()
         ref = started(agents, ex)
         result, status = invoke(agents, ex, "applications_step", {"application_ref": ref})
@@ -315,7 +322,7 @@ class TestSubmission:
         assert review["ready"] is False and review["missing"] == ["passport"]
         result, status = invoke(agents, ex, "applications_submit",
                                 {"application_ref": ref}, chat_level=3)
-        assert status == "error" and result["kind"] == "incomplete"
+        assert status == "error" and "missing" in result["error"], result
 
         good = ex.file("passport.pdf", PASSPORT_OK)
         invoke(agents, ex, "applications_attach",
@@ -330,7 +337,7 @@ class TestSubmission:
 
         # Closed: nothing more is recorded.
         closed, status = answer(agents, ex, ref, "destination", "Jeddah")
-        assert status == "error" and closed["kind"] == "closed"
+        assert status == "error" and "submitted" in closed["error"], closed
         listed, _ = invoke(agents, ex, "applications_list", {"status": "submitted"})
         assert [a["reference"] for a in listed["applications"]] == [submitted["reference"]]
 
@@ -358,10 +365,10 @@ def attached(agents, ex, ref, name, content):
 
 class TestTheFixesOf110:
     def test_personal_data_is_kept_in_values_never_keys(self, agents):
-        import yaml
         from tests.conftest import ROOT
-        manifest = yaml.safe_load((ROOT / "applications" / "manifest.yaml").read_text(encoding="utf-8"))
-        storage = {(r["id"], f["name"]): f["storage"] for r in manifest["resources"]["data"] for f in r["fields"]}
+        manifest = json.loads((ROOT / "applications" / "manifest.json").read_text(encoding="utf-8"))
+        storage = {(r["id"], f["id"]): f.get("storage", "values") for r in manifest["records"]["data"]
+                   for f in r["fields"]}
         assert storage[("answer", "value")] == "values"
         assert storage[("attachment", "read")] == "values" and storage[("attachment", "filename")] == "values"
 
@@ -408,7 +415,7 @@ class TestTheFixesOf110:
         assert review["ready"] is False and review["missing"] == ["passport"]
         assert "six months" in review["documents"][0]["problem"]
         result, status = invoke(agents, ex, "applications_submit", {"application_ref": ref})
-        assert status == "error" and result["kind"] == "incomplete"
+        assert status == "error" and "missing" in result["error"], result
 
         # A passport that holds for the new dates closes it again.
         ex.sinks.llm = model
@@ -465,10 +472,11 @@ class TestTheFixesOf110:
         assert refused["problems"] == ["You declined to confirm the expiry date; the document was not recorded."]
         assert not provider.data.get("attachment")
 
-    def test_a_file_over_the_chat_limit_is_refused_with_its_size(self, agents):
+    def test_a_file_over_the_steps_limit_is_refused_with_its_size(self, agents):
+        """The passport step takes at most 10 MB."""
         ex, _ = make()
         ref = ready_for_passport(agents, ex)
-        big = b"%PDF-1.4\n" + b"0" * (9 * 1024 * 1024)
+        big = b"%PDF-1.4\n" + b"0" * (11 * 1024 * 1024)
         refused, _ = attached(agents, ex, ref, "passport.pdf", big)
         assert refused["accepted"] is False and "bytes; this step takes at most" in refused["problems"][0]
 

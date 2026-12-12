@@ -54,15 +54,12 @@ class TestThePackage:
 
     def test_the_manifest_keeps_the_standards_rules(self, agents):
         manifest = agents["gmail"].manifest
-        assert manifest["agent"]["version"] == "2.0.0"
-        assert len(manifest["functions"]) <= 100 and len(manifest["agent"]["instructions"]) <= 4000
-        assert len(manifest["agent"]["examples"]) <= 6
-        [secret] = manifest["resources"]["secrets"]
-        assert secret["binding"] == {"cardinality": "many", "required": True}
+        assert manifest["agent_version"] == "3.0.0"
+        assert len(manifest["functions"]) <= 100 and len(manifest["agent_description"]) <= 1024
+        [secret] = manifest["records"]["secrets"]
         assert "https://www.googleapis.com/auth/gmail.modify" in secret["oauth"]["scopes"]
         for function in manifest["functions"]:
-            if function.get("schedulable"):
-                assert function["level"] <= 1 and "model" not in function.get("calls", [])
+            assert len(function["description"]) <= 1024, function["id"]
             if function["id"] not in ("account_list", "watch_check", "watch_new_mail", "watches_list",
                                       "watches_close", "draft_send", "draft_discard"):
                 assert "account" in function["inputs"]["properties"], function["id"]
@@ -70,8 +67,8 @@ class TestThePackage:
         assert levels["draft_send"] == 3 and levels["mail_trash"] == 3
         assert levels["search_save_attachment"] == 0 and levels["draft_reply"] == 2 and levels["mail_archive"] == 2
         # Mail content is kept in values, never in plain keys.
-        draft = next(r for r in manifest["resources"]["data"] if r["id"] == "draft")
-        assert {f["name"]: f["storage"] for f in draft["fields"]}["content"] == "values"
+        draft = next(r for r in manifest["records"]["data"] if r["id"] == "draft")
+        assert {f["id"]: f.get("storage", "values") for f in draft["fields"]}["content"] == "values"
         assert {"watches_list", "watches_close"} <= set(levels)
 
     def test_the_account_reports_its_address_and_its_aliases(self, agents, gmail):
@@ -148,7 +145,7 @@ class TestReading:
         ex, _ = executor(gmail)
         gmail.busy = ["scope"]
         result, status = invoke(agents, ex, "search_thread", {"thread_id": "t-quote"})
-        assert status == "error" and result["kind"] == "scope" and "reconnect" in result["error"]
+        assert status == "error" and "reconnect" in result["error"]
 
     def test_a_thread_is_read_whole_with_its_attachments_by_part(self, agents, gmail):
         ex, _ = executor(gmail)
@@ -248,7 +245,7 @@ class TestReading:
                                        attachments=[("huge.pdf", "application/pdf", big)])
         ex, _ = executor(gmail)
         result, status = invoke(agents, ex, "search_save_attachment", {"message_id": message_id, "part_id": "1"})
-        assert status == "error" and result["kind"] == "too_large", result
+        assert status == "error" and "not downloaded" in result["error"], result
         assert f"{len(big):,} bytes" in result["error"] and "https://mail.google.com/" in result["error"]
         assert not [r for r in gmail.requests if "/attachments/" in r[1]]
         assert ex.files == {}
@@ -256,7 +253,7 @@ class TestReading:
     def test_an_unknown_thread_is_named_not_invented(self, agents, gmail):
         ex, _ = executor(gmail)
         result, status = invoke(agents, ex, "search_thread", {"thread_id": "t-nope"})
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "t-nope" in result["error"], result
 
 
 class TestDrafting:
@@ -266,7 +263,8 @@ class TestDrafting:
         pdf = ex.file("تقرير الربع الأول.pdf", b"%PDF-1.4 " + b"r" * 5000)
         sheet = ex.file("prices.xlsx", b"PK\x03\x04 sheet")
         result, status = invoke(agents, ex, "draft_compose", {
-            "to": f"Dana <{CUSTOMER}>; {COLLEAGUE}", "subject": "التقرير — Q1", "attachments": [pdf, sheet],
+            "to": f"Dana <{CUSTOMER}>; {COLLEAGUE}", "subject": "التقرير — Q1",
+            "attachments": [{"id": pdf, "name": "تقرير الربع الأول.pdf"}, {"id": sheet, "name": "prices.xlsx"}],
             "body": "Dana,\nAttached: the report & <prices>.\nمع التحية"}, 2)
         assert status == "success", result
         assert [a["filename"] for a in result["attachments"]] == ["تقرير الربع الأول.pdf", "prices.xlsx"]
@@ -300,7 +298,7 @@ class TestDrafting:
         refs = [ex.file(f"part{n}.bin", b"z" * (7 * 1000 * 1000)) for n in range(4)]
         result, status = invoke(agents, ex, "draft_compose", {"to": CUSTOMER, "subject": "Big", "body": "x",
                                                               "attachments": refs}, 2)
-        assert status == "error" and result["kind"] == "too_large", result
+        assert status == "error" and "Gmail sends at most" in result["error"], result
         assert "25" in result["error"] and gmail.drafts == {} and provider.data.get("draft") in (None, {})
 
     def test_a_file_too_large_for_the_chat_is_refused(self, agents, gmail):
@@ -308,13 +306,13 @@ class TestDrafting:
         ref = ex.file("huge.bin", b"z" * (FILE_MOST + 10))
         result, status = invoke(agents, ex, "draft_compose", {"to": CUSTOMER, "subject": "x", "body": "x",
                                                               "attachments": [ref]}, 2)
-        assert status == "error" and result["kind"] == "too_large" and gmail.drafts == {}
+        assert status == "error" and "a file is at most" in result["error"] and gmail.drafts == {}, result
 
     def test_a_wrong_address_is_refused(self, agents, gmail):
         ex, _ = executor(gmail)
         result, status = invoke(agents, ex, "draft_compose", {"to": "dana at harbourline", "subject": "x",
                                                               "body": "x"}, 2)
-        assert status == "error" and result["kind"] == "invalid" and gmail.drafts == {}
+        assert status == "error" and "not email addresses" in result["error"] and gmail.drafts == {}, result
 
     def test_a_reply_keeps_the_thread_and_quotes_the_original(self, agents, gmail):
         ex, provider = executor(gmail)
@@ -367,7 +365,7 @@ class TestDrafting:
         note = ex.file("notes.txt", "Our notes".encode())
         result, status = invoke(agents, ex, "draft_forward", {
             "message_id": first_message(gmail, "t-quote"), "to": "procurement@sidra.example",
-            "body": "For approval, please.", "attachments": [note]}, 2)
+            "body": "For approval, please.", "attachments": [{"id": note, "name": "notes.txt"}]}, 2)
         assert status == "success", result
         assert result["subject"] == "Fwd: Quotation Q-2041 — 20 office chairs"
         assert [a["filename"] for a in result["attachments"]] == ["Q-2041.pdf", "notes.txt"]
@@ -395,12 +393,12 @@ class TestDrafting:
         drafted, _ = invoke(agents, ex, "draft_compose", {"to": CUSTOMER, "subject": "Hello", "body": "Body."}, 2)
         gmail.drop_send = True
         result, status = invoke(agents, ex, "draft_send", {"draft_ref": drafted["draft_ref"]}, 3)
-        assert status == "error" and result["kind"] == "unknown" and "Sent" in result["error"]
+        assert status == "error" and "Sent" in result["error"], result
         assert gmail.sends == [drafted["gmail_draft_id"]]
         assert provider.data["draft"][drafted["draft_ref"]]["keys"]["status"] == "unknown"
         gmail.drop_send = False
         result, status = invoke(agents, ex, "draft_send", {"draft_ref": drafted["draft_ref"]}, 3)
-        assert status == "error" and result["kind"] == "unknown" and len(gmail.sends) == 1
+        assert status == "error" and "Sent" in result["error"] and len(gmail.sends) == 1, result
 
     def test_a_busy_send_is_sent_once_after_the_wait(self, agents, gmail):
         """429 means Gmail did nothing: the send goes again, once, and only once succeeds."""
@@ -431,7 +429,7 @@ class TestOrganizing:
         assert status == "success" and result["done"] == [{"thread_id": "t-quote"}], result
         assert gmail.label_id("Suppliers") in gmail.thread("t-quote")[0]["labelIds"]
         refused, status = invoke(agents, ex, "mail_label", {"thread_ids": ["t-quote"], "add": ["Quotes 2026"]}, 2)
-        assert status == "error" and refused["kind"] == "not_found" and "Suppliers" in refused["error"]
+        assert status == "error" and "Quotes 2026" in refused["error"] and "Suppliers" in refused["error"]
         made, status = invoke(agents, ex, "mail_label", {"thread_ids": ["t-quote"], "add": ["Quotes 2026"],
                                                          "create_missing": True}, 2)
         assert status == "success" and gmail.label_id("Quotes 2026") in gmail.thread("t-quote")[0]["labelIds"]
@@ -463,7 +461,7 @@ class TestOrganizing:
     def test_nothing_named_is_refused(self, agents, gmail):
         ex, _ = executor(gmail)
         result, status = invoke(agents, ex, "mail_archive", {}, 2)
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "thread_ids" in result["error"], result
 
 
 class TestReplyWatches:
@@ -509,9 +507,9 @@ class TestReplyWatches:
         checked, _ = invoke(agents, ex, "watch_check", {})
         assert checked["closed"] == [] and checked["checked"] == 1
 
-    def test_check_is_declared_schedulable(self, agents):
+    def test_check_is_safe_to_run_on_a_schedule(self, agents):
         function = agents["gmail"].function("watch_check")
-        assert function["schedulable"] is True and function["level"] == 1
+        assert "schedule" in function["description"] and function["level"] == 1
 
 
 class TestInboxWatches:
@@ -610,7 +608,7 @@ class TestInboxWatches:
         past, _ = invoke(agents, ex, "watch_inbox", {"since": "2026-09-01T10:00:00+04:00"})
         assert past["since"] == "2026-09-01T06:00:00Z" and "note" not in past
         result, status = invoke(agents, ex, "watch_inbox", {"since": "yesterday"})
-        assert status == "error" and result["kind"] == "invalid" and len(provider.data["inbox"]) == 2
+        assert status == "error" and "yesterday" in result["error"] and len(provider.data["inbox"]) == 2, result
 
     def test_watches_are_listed_and_closed(self, agents, gmail):
         ex, _ = executor(gmail)
@@ -628,20 +626,20 @@ class TestInboxWatches:
         listed, _ = invoke(agents, ex, "watches_list", {})
         assert [w["watch_ref"] for w in listed["watches"]] == [reply["watch_ref"]]
         missing, status = invoke(agents, ex, "watches_close", {"watch_ref": "data_999"})
-        assert status == "error" and missing["kind"] == "not_found"
+        assert status == "error" and "data_999" in missing["error"], missing
 
-    def test_new_mail_is_declared_schedulable(self, agents):
+    def test_new_mail_is_safe_to_run_on_a_schedule(self, agents):
         function = agents["gmail"].function("watch_new_mail")
-        assert function["schedulable"] is True and function["level"] == 1
+        assert "schedule" in function["description"] and function["level"] == 1
 
 
 class TestTheConnection:
     def test_an_expired_token_says_reconnect_and_writes_nothing(self, agents, gmail):
         ex, provider = executor(gmail, access_token="expired")
         result, status = invoke(agents, ex, "search_find", {"query": "chairs"})
-        assert status == "error" and result["kind"] == "auth" and "reconnect" in result["error"]
+        assert status == "error" and "reconnect" in result["error"], result
         result, status = invoke(agents, ex, "draft_compose", {"to": CUSTOMER, "subject": "x", "body": "y"}, 2)
-        assert status == "error" and result["kind"] == "auth" and provider.data == {}
+        assert status == "error" and "reconnect" in result["error"] and provider.data == {}, result
 
     def test_no_credential_is_a_plain_answer(self, agents):
         result, status = invoke(agents, Chat(Records()), "account_status", {})

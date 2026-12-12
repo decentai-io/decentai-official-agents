@@ -5,11 +5,20 @@ reply with the price list attached, find an hour next week when both of you are 
 list. Nothing is sent, booked or deleted until you say so.
 
 One agent for a Microsoft 365 (work or school) or Outlook.com (personal) account: mail, calendar and Microsoft To Do.
-Version 2.0.0 absorbs the Microsoft Calendar and Microsoft To Do agents.
+Version 2.0.0 absorbed the Microsoft Calendar and Microsoft To Do agents; version 3.0.0 runs on the new engine.
 
-The platform runs the sign-in, keeps the refresh token and hands the agent a short-lived access token and the address.
-A person may connect several accounts: `account_list` names them, every function takes an optional `account`, and a
+A member connects the account by signing in at Microsoft; its tokens are kept and refreshed for the agent, and each run
+is handed a short-lived access token and the address. A person may connect several accounts: `account_list` names them, every function takes an optional `account`, and a
 draft, a proposal and a watch remember the account they were made on.
+
+## Try
+
+- **Read a conversation**: "Find the latest email from Northlight about the chairs and read me the whole conversation."
+- **Reply with a file**: "Reply to all on the Q-2041 thread saying we accept the quotation, attach the signed PDF I just uploaded, and show me the draft before sending."
+- **What is on**: "What is on my calendar tomorrow, and am I free on Sunday afternoon?"
+- **Find a time**: "Find three one-hour slots next week when Dana and I are both free, afternoons only, Sunday to Thursday."
+- **To Do**: "Add "Send the chair quotation to Dana" to my To Do list, due Thursday, high importance."
+- **Watch the inbox**: "Watch my inbox for mail from harbourline.example and, whenever something arrives, read it and draft a reply for me to see."
 
 ## Functions
 
@@ -20,11 +29,11 @@ draft, a proposal and a watch remember the account they were made on.
 | `mail_find` | 0 | Microsoft's search (`from:`, `subject:`, `received>=`), newest first; `page_token` continues |
 | `mail_thread` | 0 | A whole conversation, each message's own words, its attachments; paged with `next`, never cut |
 | `mail_read` | 0 | One message whole, the HTML read as text; a long body in parts (`next_offset`) |
-| `mail_save_attachment` | 0 | A file attachment, or an attached message as `.eml`, into the chat (at most 8 MiB less 64 KiB) |
+| `mail_save_attachment` | 0 | A file attachment, or an attached message as `.eml`, handed over as a file (at most 8 MiB less 64 KiB) |
 | `mail_folders` | 0 | Folders with their paths and counts |
 | `mail_mark`, `mail_move`, `mail_archive` | 2 | Read/unread and flags; moving to a folder by name or path; the Archive folder |
-| `draft_compose`, `draft_reply`, `draft_forward` | 2 | Outlook drafts: new, reply or reply to all (the quoted history kept), forward; chat files attached |
-| `draft_attach` | 2 | More chat files on a prepared draft (under 3 MB in one request, larger in an upload session) |
+| `draft_compose`, `draft_reply`, `draft_forward` | 2 | Outlook drafts: new, reply or reply to all (the quoted history kept), forward; files attached by their ids |
+| `draft_attach` | 2 | More files on a prepared draft (under 3 MB in one request, larger in an upload session) |
 | `draft_send` | 3 | Sends a draft; succeeds only when Outlook confirms it left Drafts, otherwise "unknown" and never resent |
 | `draft_discard` | 2 | The draft to Deleted Items |
 | `calendar_list`, `calendar_get`, `calendar_calendars` | 0 | What is on (recurring meetings expanded, all-day events as days, any calendar), one event whole |
@@ -35,9 +44,9 @@ draft, a proposal and a watch remember the account they were made on.
 | `tasks_lists`, `tasks_list`, `tasks_get` | 0 | To Do lists and tasks; due and completed dates in your zone |
 | `tasks_create`, `tasks_update`, `tasks_complete`, `tasks_reopen`, `tasks_create_list` | 2 | Changes to tasks you can undo |
 | `tasks_delete` | 3 | A task deleted for good |
-| `watch_reply` / `watch_check` | 1 / 1, schedulable | A reminder while a reply is missing |
-| `watch_inbox` / `watch_new_mail` | 1 / 1, schedulable | New mail in a folder, once each |
-| `watch_tasks` / `watch_task_changes` | 1 / 1, schedulable | What was ticked off (or changed) in To Do, from its own change feed |
+| `watch_reply` / `watch_check` | 1 / 1, the check on a schedule | A reminder while a reply is missing |
+| `watch_inbox` / `watch_new_mail` | 1 / 1, the check on a schedule | New mail in a folder, once each |
+| `watch_tasks` / `watch_task_changes` | 1 / 1, the check on a schedule | What was ticked off (or changed) in To Do, from its own change feed |
 | `watches_list`, `watches_close` | 0, 1 | Every watch; stopping one |
 
 ## How it reads
@@ -68,6 +77,6 @@ unchecked.
 
 - Send, invite, cancel, answer an invitation or delete a task without your go-ahead.
 - Send a draft twice after an unconfirmed send.
-- Bring a file larger than 8 MiB less 64 KiB into the chat: it gives the message's link instead.
+- Hand over a file larger than 8 MiB less 64 KiB: it gives the message's link instead.
 - Read a shared mailbox, or other people's calendars beyond free/busy.
 - Report a completion again because a done task was edited.

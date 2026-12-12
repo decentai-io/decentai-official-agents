@@ -7,6 +7,13 @@ and the lunch no rule knows about comes back as a question rather than
 a guess. Then ask where the gaps are — Wednesday, two hours — fill it,
 submit the week, and get the workbook to send.
 
+## Try
+
+- **Log it**: "Log 2.5 hours on the showroom project today — layout review with Harbourline."
+- **From my calendar**: "Turn this week's meetings into timesheet entries, and tell me which ones you could not place."
+- **The week**: "What does my week of 7 September look like, and where are the gaps?"
+- **Time it**: "Start a timer on the showroom project; I'm reviewing the layout drawings."
+
 ## Functions
 
 | Function | Level | What it does |
@@ -23,7 +30,7 @@ submit the week, and get the workbook to send.
 | `entries_update` | 1 | Changes an entry in an open week |
 | `entries_remove` | 2 | Deletes an entry from an open week |
 | `weeks_summary` | 0 | The week by project and day, billable hours, and the gaps |
-| `weeks_gaps` | 0, schedulable | This week's short working days up to yesterday, and a sentence that says so; no model |
+| `weeks_gaps` | 0, for a schedule | This week's short working days up to yesterday, and a sentence that says so; no model |
 | `weeks_submit` | 1 | Hands the week in; its entries lock |
 | `weeks_reopen` | 1 | Unlocks a submitted week |
 | `weeks_workbook` | 0 | The week as an Excel workbook, read back cell by cell before it is handed back as the call's file |

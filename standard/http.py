@@ -1,7 +1,7 @@
 """One way to speak HTTP to a service's API, for every agent that connects an account.
 
 - **Off the agent's loop.** Each request runs in a thread (``asyncio.to_thread``), so a slow download never stalls
-  the chat's other calls, and a cancel ends the wait at once.
+  the run's other calls, and a stop ends the wait at once.
 - **Reads are tried again** on a dropped connection, a timeout, 429, 500, 502, 503 and 504, after the wait the
   service names in ``Retry-After`` (or a growing one), within ``wait_most`` seconds in all.
 - **Writes are tried again only when the service said it did nothing:** 429 and 503, and a connection that was never
@@ -29,7 +29,7 @@ import requests
 from .errors import HttpError
 from .net import BaseAddress
 
-#: What a chat file may be at most: 8 MiB less 64 KiB (agents.md §9).
+#: What a file handed over may be at most here: 8 MiB less 64 KiB.
 FILE_MOST = 8 * 1024 * 1024 - 64 * 1024
 
 WRITES = {"POST", "PUT", "PATCH", "DELETE"}
@@ -72,8 +72,8 @@ class Http:
 
     def auth(self) -> dict[str, str]:
         if not self.token:
-            raise HttpError("auth", f"No {self.SERVICE} account is connected: connect it from the agent's "
-                                    f"Credentials.")
+            raise HttpError("auth", f"No {self.SERVICE} account is connected: connect one in the "
+                                    f"space's secrets.")
         return {"Authorization": f"Bearer {self.token}"}
 
     def detail(self, response: requests.Response) -> str:
@@ -170,12 +170,12 @@ class Http:
     def refusal(self, response: requests.Response, method: str, said: str, words: str) -> HttpError:
         status = response.status_code
         if status == 401:
-            return HttpError("auth", f"The {self.SERVICE} connection has expired or was revoked: reconnect the "
-                                     f"account from the agent's Credentials. ({words})", status)
+            return HttpError("auth", f"The {self.SERVICE} connection has expired or was revoked: a member "
+                                     f"reconnects the account in the space's secrets. ({words})", status)
         if self.scope_refused(response, words):
             return HttpError("scope", f"{self.SERVICE} refused {method} {said}: {words}. The account may have been "
-                                      f"connected without the permission this needs: reconnect it from the agent's "
-                                      f"Credentials.", status)
+                                      f"connected without the permission this needs: a member reconnects it in the "
+                                      f"space's secrets.", status)
         kind = {403: "denied", 404: "not_found", 409: "conflict", 412: "conflict", 413: "too_large",
                 423: "locked", 400: "invalid", 422: "invalid"}.get(status, "http")
         return HttpError(kind, f"{self.SERVICE} refused {method} {said}: {words}", status,
@@ -241,13 +241,13 @@ class Http:
                 told = int(response.headers.get("Content-Length") or 0)
                 if told > most:
                     raise HttpError("too_large", f"{what} is {human_size(told)}; at most {human_size(most)} can be "
-                                                 f"brought into the chat.")
+                                                 f"handed over as a file.")
                 held = bytearray()
                 for piece in response.iter_content(64 * 1024):
                     held += piece
                     if len(held) > most:
                         raise HttpError("too_large", f"{what} is more than {human_size(most)}, the most that can "
-                                                     f"be brought into the chat.")
+                                                     f"be handed over as a file.")
                 return bytes(held)
 
         for attempt in range(1, self.ATTEMPTS + 1):

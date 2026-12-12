@@ -1,0 +1,1145 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "web_watch",
+  "agent_name": "Web Watch",
+  "agent_version": "3.0.0",
+  "agent_description": "Watches public web pages and feeds and tells you when something you care about changed: any change to a page or to one part of it, a phrase appearing, a value, a price crossing a threshold, or new items in an RSS, Atom or JSON feed. Checked on a schedule, it speaks up only when there is something new, once. Numbers, differences and percentages are computed by the agent: quote them, never work them out yourself. Report titles, links and dates as the feed gives them, and quote what the page says; never guess a value. A page that needs JavaScript, a bot check or a sign-in cannot be watched here (needs_browser): say so, and suggest the Browser agent, which can read such a page.",
+  "network_hosts": [
+    "any"
+  ],
+  "functions": [
+    {
+      "id": "watches_add",
+      "name": "Add Watch",
+      "description": "Start watching a public page or feed; it takes the first reading now: show the user what was found. Pick kind: \"number\" for a price or count, found after a phrase (the words just before it, such as \"Price:\"), by a pattern or in a selector, reported when it crosses above or below, moves by change_percent, or (with none) changes; set decimal_comma when the page writes 1.299,00. \"contains\": a phrase appearing or disappearing. \"pattern\": the first match of a regular expression (its first group if it has one). \"selector\": any change to the part a CSS selector (such as #status) picks. \"feed\": new items of an RSS, Atom, RDF or JSON feed, given the feed or just the site's address, filtered by keywords and exclude. \"page\" only for any change to the whole readable text, which fires on pages with dates, counters or adverts. A selector narrows contains, pattern and number. Pages that need JavaScript, a bot check or a sign-in are refused with needs_browser.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url",
+          "kind"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 2000
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "page",
+              "selector",
+              "contains",
+              "pattern",
+              "number",
+              "feed"
+            ]
+          },
+          "phrase": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "selector": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "above": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "below": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "change_percent": {
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "decimal_comma": {
+            "type": "boolean"
+          },
+          "keywords": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          "exclude": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref",
+          "url",
+          "kind",
+          "already",
+          "checked_at"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "final_url": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "selector": {
+            "type": "string"
+          },
+          "found": {
+            "type": "boolean"
+          },
+          "value": {
+            "type": "string"
+          },
+          "written": {
+            "type": "string"
+          },
+          "met": {
+            "type": "boolean"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "checked_at": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "feed_url": {
+            "type": "string"
+          },
+          "discovered_from": {
+            "type": "string"
+          },
+          "feed_title": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "items": {
+            "type": "integer"
+          },
+          "latest": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string"
+                },
+                "published": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_list",
+      "name": "List Watches",
+      "description": "The watches, least recently read first (100 at most, with the total): what each watches, when it last changed, and failures in a row with the last error. Closed watches only with include_closed.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "include_closed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watches",
+          "total"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "watches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "watch_ref": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "checked_at": {
+                  "type": "string"
+                },
+                "changed_at": {
+                  "type": "string"
+                },
+                "failures": {
+                  "type": "integer"
+                },
+                "last_error": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_close",
+      "name": "Stop Watch",
+      "description": "Stop a watch for good; a schedule that checks it hears nothing more from it. Its record stays, closed.",
+      "level": 1,
+      "timeout_seconds": 20,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "watch_ref"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref",
+          "closed",
+          "already"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_remove",
+      "name": "Delete Watch",
+      "description": "Delete a watch and its readings.",
+      "level": 2,
+      "timeout_seconds": 20,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "watch_ref"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "removed",
+          "watch_ref",
+          "url"
+        ],
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          },
+          "watch_ref": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_check_now",
+      "name": "Check Watch Now",
+      "description": "Read one watch now and show what a scheduled check would report — the change with before and after, or a feed's new items — without storing anything: the next scheduled check still reports it.",
+      "level": 0,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "watch_ref"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "max_items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref",
+          "url",
+          "kind",
+          "changed",
+          "checked_at"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "checked_at": {
+            "type": "string"
+          },
+          "change": {
+            "type": "object"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_changed",
+      "name": "What Changed",
+      "description": "Read every active watch (or one, by watch_ref) and return only what is new; run it on a schedule to check on a cadence. \"changed\": watches whose value changed, with before and after, a line diff for page and selector watches (diff_truncated and lines_added/lines_removed give the whole size), and for numbers the difference and percentage worked out in code. \"items\": new feed items, oldest first (at most max_items a feed a run). Each change is handed on once. \"problems\" lists watches that could not be read this time and how many times in a row: mention them, but a problem is not a change. \"closed\" lists those whose page is gone; \"more\" says a later run continues. Safe to run on a schedule.",
+      "level": 1,
+      "timeout_seconds": 300,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "max_items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "checked",
+          "changed",
+          "items",
+          "problems",
+          "closed",
+          "more"
+        ],
+        "properties": {
+          "checked": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "watch_ref": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "final_url": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "changed": {
+                  "type": "boolean"
+                },
+                "event": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string"
+                },
+                "written": {
+                  "type": "string"
+                },
+                "difference": {
+                  "type": "string"
+                },
+                "percent": {
+                  "type": "string"
+                },
+                "percent_since_reported": {
+                  "type": "string"
+                },
+                "met": {
+                  "type": "boolean"
+                },
+                "found_before": {
+                  "type": "boolean"
+                },
+                "found_after": {
+                  "type": "boolean"
+                },
+                "excerpt_before": {
+                  "type": "string"
+                },
+                "excerpt_after": {
+                  "type": "string"
+                },
+                "before_checked_at": {
+                  "type": "string"
+                },
+                "checked_at": {
+                  "type": "string"
+                },
+                "diff": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "diff_truncated": {
+                  "type": "boolean"
+                },
+                "lines_added": {
+                  "type": "integer"
+                },
+                "lines_removed": {
+                  "type": "integer"
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "watch_ref": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "feed_title": {
+                  "type": "string"
+                },
+                "feed_url": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string"
+                },
+                "published": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "watch_ref": {
+                  "type": "string"
+                },
+                "watch": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                },
+                "failures": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "closed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "watch_ref": {
+                  "type": "string"
+                },
+                "watch": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "feeds_read",
+      "name": "Read Feed",
+      "description": "The latest items of a feed (or of the feed a site has) without watching it, in the feed's order — title, link, published time (UTC), a clipped plain-text summary and the author — optionally only those mentioning keywords.",
+      "level": 0,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 2000
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "default": 10
+          },
+          "keywords": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "feed_url",
+          "discovered_from",
+          "title",
+          "format",
+          "items",
+          "total"
+        ],
+        "properties": {
+          "feed_url": {
+            "type": "string"
+          },
+          "discovered_from": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string"
+                },
+                "published": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "author": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "feeds_import",
+      "name": "Import Feeds",
+      "description": "Turn an OPML list of feeds (a file's id in file_ref, one a member attached or another agent handed over, or its text in opml) into feed watches, up to 200 at once; feeds already watched are skipped. Nothing is fetched now: each feed's first scheduled check takes it as it is, and later checks hand on what is new.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "opml": {
+            "type": "string",
+            "maxLength": 200000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "added",
+          "already",
+          "skipped",
+          "watches",
+          "imported_at"
+        ],
+        "properties": {
+          "added": {
+            "type": "integer"
+          },
+          "already": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "watches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "watch_ref": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "imported_at": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "records": {
+    "data": [
+      {
+        "id": "watch",
+        "name": "Web Watch",
+        "description": "A public page or feed being watched, what is watched for, and the last reading of it.",
+        "fields": [
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "active",
+              "closed"
+            ]
+          },
+          {
+            "id": "kind",
+            "type": "select",
+            "name": "Kind",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "page",
+              "selector",
+              "contains",
+              "pattern",
+              "number",
+              "feed"
+            ]
+          },
+          {
+            "id": "url",
+            "type": "string",
+            "name": "URL",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "label",
+            "type": "string",
+            "name": "Label",
+            "storage": "keys"
+          },
+          {
+            "id": "checked_at",
+            "type": "string",
+            "name": "Last Read",
+            "storage": "keys"
+          },
+          {
+            "id": "tried_at",
+            "type": "string",
+            "name": "Last Tried",
+            "storage": "keys"
+          },
+          {
+            "id": "changed_at",
+            "type": "string",
+            "name": "Last Changed",
+            "storage": "keys"
+          },
+          {
+            "id": "failures",
+            "type": "number",
+            "name": "Failures In A Row",
+            "storage": "keys"
+          },
+          {
+            "id": "last_error",
+            "type": "string",
+            "name": "Last Error",
+            "storage": "keys"
+          },
+          {
+            "id": "final_url",
+            "type": "string",
+            "name": "Final URL",
+            "storage": "values"
+          },
+          {
+            "id": "target",
+            "type": "string",
+            "name": "Phrase Or Pattern",
+            "storage": "values"
+          },
+          {
+            "id": "locate",
+            "type": "string",
+            "name": "Where The Number Is",
+            "storage": "values"
+          },
+          {
+            "id": "selector",
+            "type": "string",
+            "name": "CSS Selector",
+            "storage": "values"
+          },
+          {
+            "id": "above",
+            "type": "string",
+            "name": "Above",
+            "storage": "values"
+          },
+          {
+            "id": "below",
+            "type": "string",
+            "name": "Below",
+            "storage": "values"
+          },
+          {
+            "id": "change_percent",
+            "type": "string",
+            "name": "Change Percent",
+            "storage": "values"
+          },
+          {
+            "id": "decimal_comma",
+            "type": "number",
+            "name": "Decimal Comma (1 or 0)",
+            "storage": "values"
+          },
+          {
+            "id": "keywords",
+            "type": "string",
+            "name": "Keywords",
+            "storage": "values"
+          },
+          {
+            "id": "exclude",
+            "type": "string",
+            "name": "Excluded Words",
+            "storage": "values"
+          },
+          {
+            "id": "value",
+            "type": "string",
+            "name": "Last Value",
+            "storage": "values"
+          },
+          {
+            "id": "found",
+            "type": "number",
+            "name": "Found (1 or 0)",
+            "storage": "values"
+          },
+          {
+            "id": "excerpt",
+            "type": "string",
+            "name": "Excerpt",
+            "storage": "values"
+          },
+          {
+            "id": "hash",
+            "type": "string",
+            "name": "Text Hash",
+            "storage": "values"
+          },
+          {
+            "id": "number",
+            "type": "string",
+            "name": "Last Number",
+            "storage": "values"
+          },
+          {
+            "id": "baseline",
+            "type": "string",
+            "name": "Number Last Reported",
+            "storage": "values"
+          },
+          {
+            "id": "met",
+            "type": "number",
+            "name": "Threshold Met (1 or 0)",
+            "storage": "values"
+          },
+          {
+            "id": "snapshot_1",
+            "type": "string",
+            "name": "Snapshot 1",
+            "storage": "values"
+          },
+          {
+            "id": "snapshot_2",
+            "type": "string",
+            "name": "Snapshot 2",
+            "storage": "values"
+          },
+          {
+            "id": "snapshot_3",
+            "type": "string",
+            "name": "Snapshot 3",
+            "storage": "values"
+          },
+          {
+            "id": "snapshot_4",
+            "type": "string",
+            "name": "Snapshot 4",
+            "storage": "values"
+          },
+          {
+            "id": "snapshot_complete",
+            "type": "number",
+            "name": "Snapshot Complete (1 or 0)",
+            "storage": "values"
+          },
+          {
+            "id": "discovered_from",
+            "type": "string",
+            "name": "Feed Found From",
+            "storage": "values"
+          },
+          {
+            "id": "feed_title",
+            "type": "string",
+            "name": "Feed Title",
+            "storage": "values"
+          },
+          {
+            "id": "format",
+            "type": "select",
+            "name": "Feed Format",
+            "storage": "values",
+            "options": [
+              "rss",
+              "atom",
+              "rdf",
+              "json"
+            ]
+          },
+          {
+            "id": "seen",
+            "type": "string",
+            "name": "Feed Items Seen",
+            "storage": "values"
+          },
+          {
+            "id": "primed",
+            "type": "number",
+            "name": "First Read Taken (1 or 0)",
+            "storage": "values"
+          }
+        ]
+      }
+    ]
+  }
+}

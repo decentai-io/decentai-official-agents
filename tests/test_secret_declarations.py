@@ -2,7 +2,7 @@
 
 The sweep this test pins down: a tool reading `secret.get("imap_host")`
 depends on the manifest declaring an `imap_host` field — whatever its
-storage, since record.read hands the function keys and values together. A read
+storage, since records:read hands the function keys and values together. A read
 of an undeclared field returns nothing in production while a test stub
 can quietly supply it, so the contract is checked here, statically,
 for every catalog agent.
@@ -10,7 +10,7 @@ for every catalog agent.
 
 import re
 
-import yaml
+import json
 
 from tests.harness import Agents
 
@@ -25,19 +25,19 @@ def catalog_agents():
     return list(Agents().folders.items())
 
 
-# What record.read hands an agent of a connected account besides its
-# declared fields (api_server/src/records/oauth.py): a secret with an
-# ``oauth`` block declares none of these itself.
-OAUTH_FIELDS = {"account", "access_token", "expires_at"}
+# What records:read hands an agent of a connected account besides its
+# declared fields (decentai docs/6-api/17-connected-accounts.md, "What is
+# kept"): a kind with ``oauth`` declares none of these itself.
+OAUTH_FIELDS = {"app", "account", "access_token", "expires_at"}
 
 
 def declared_secret_fields(folder):
-    with open(folder / "manifest.yaml", encoding="utf-8") as handle:
-        manifest = yaml.safe_load(handle)
+    with open(folder / "manifest.json", encoding="utf-8") as handle:
+        manifest = json.load(handle)
     fields = set()
-    for resource in (manifest.get("resources") or {}).get("secrets") or []:
+    for resource in (manifest.get("records") or {}).get("secrets") or []:
         for field in resource.get("fields") or []:
-            fields.add(field["name"])
+            fields.add(field["id"])
         if resource.get("oauth"):
             fields |= OAUTH_FIELDS
     return fields
@@ -73,9 +73,9 @@ def test_every_agent_of_one_provider_asks_for_the_same_scopes():
     so every agent of one provider declares the identical list."""
     by_provider = {}
     for agent_id, folder in catalog_agents():
-        with open(folder / "manifest.yaml", encoding="utf-8") as handle:
-            manifest = yaml.safe_load(handle)
-        for resource in (manifest.get("resources") or {}).get("secrets") or []:
+        with open(folder / "manifest.json", encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        for resource in (manifest.get("records") or {}).get("secrets") or []:
             oauth = resource.get("oauth") or {}
             if oauth:
                 by_provider.setdefault(oauth["provider"], {})[agent_id] = oauth["scopes"]

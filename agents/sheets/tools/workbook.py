@@ -149,8 +149,7 @@ def named(filename: str, suffix: str) -> str:
 
 
 def deliver(call, filename: str, raw: bytes) -> Tuple[str, Dict[str, Any]]:
-    """The workbook, read back, then handed to the person as the call's file: its path, which the runtime makes the
-    chat file's ref."""
+    """The workbook, read back, then handed over as the call's file, shared with the space: its id."""
     name = named(filename, ".xlsx")
     check = verify(raw)
     return call.give(name, raw), {"filename": name, **check}

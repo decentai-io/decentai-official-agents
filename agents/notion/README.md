@@ -8,6 +8,14 @@ database's own schema first, and is kept on record.
 The agent works on one or more Notion workspaces through the Notion API. It sees only what the person shared with the
 integration while signing in. A page it cannot open is a page to share, and its errors say so.
 
+## Try
+
+- **Read a page**: "Find the showroom launch plan in Notion and tell me which to-dos are still open."
+- **Look through a database**: "In the Office move tasks database, which tasks are In progress or Not started and owned by Dana?"
+- **Add a row**: "Add a task to Office move tasks: order desk lamps, owner Dana, due 2026-09-20, status Not started."
+- **Clear out**: "Move the "Book movers" task in Notion to the trash."
+- **Follow a database**: "Tell me whenever a row in Office move tasks is added or changed."
+
 ## Functions
 
 Every function takes an optional `account` (the workspace's address) when several workspaces are connected.
@@ -26,7 +34,7 @@ Every function takes an optional `account` (the workspace's address) when severa
 | `comments_list` | 0 | A page's comments |
 | `comments_add` | 3 | A page-level comment, shown as written by the integration and seen by others at once |
 | `watch_database` | 1 | Records a watch on a database, from now in Notion's clock |
-| `watch_changes` | 1, schedulable | Rows created or edited since the last check, for every watch; each watch read on its own |
+| `watch_changes` | 1, on a schedule | Rows created or edited since the last check, for every watch; each watch read on its own |
 | `watches_list` | 0 | The watches, with what each follows and how far it was read |
 | `watches_close` | 1 | Stops a watch for good |
 
@@ -99,10 +107,11 @@ Once per organization, by an administrator, at [notion.so/my-integrations](https
 1. Create a new integration of type **Public**.
 2. Capabilities: **Read content**, **Update content**, **Insert content**, **Read comments**, **Insert comments**, and
    **Read user information including email addresses**. Assigning people and naming the account both need it.
-3. Add the redirect URI DecentAI shows under **Settings → Connected apps**.
-4. Copy the OAuth client id and secret into DecentAI as provider `notion`.
+3. Add the api node's redirect address (its own address, with the path `/redirect`) as a redirect URI.
+4. Register the integration with DecentAI as a provider's app for provider `notion`: its OAuth client id and secret.
 
-Then, per workspace: **Agents → Notion → Credentials → Connect account**, and choose the pages to share.
+Then, per workspace, a member connects it in the space's secrets, and chooses the pages to share. A run never
+connects a workspace itself.
 
 ## Limits
 

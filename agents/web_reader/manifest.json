@@ -1,0 +1,445 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "web_reader",
+  "agent_name": "Web Reader",
+  "agent_version": "2.0.0",
+  "agent_description": "Reads a public web page or PDF when the user gives a web address or wants what a page says, and answers from what the page says: the text in numbered sections or pages, the passages that mention what you are looking for, and a saved copy another agent can read. Quote what the page says and name the section heading or page number; the final_url is the source to cite. When needs_browser is true (browser_reason javascript: the page builds its text in the browser; blocked: a bot check; sign_in: the page asks for a sign-in), or a refusal says needs_browser, this reader cannot see the page: if the Browser agent is installed, hand the address to its browse_run with what the user wants from it, and tell the user you did; if it is not, say the page needs a browser and suggest installing the Browser agent. Never present a bot check, an empty shell or a sign-in form as the page's content.",
+  "network_hosts": [
+    "any"
+  ],
+  "functions": [
+    {
+      "id": "pages_read",
+      "name": "Read Page",
+      "description": "Fetch a public web page, PDF, text or JSON URL and return its readable text in numbered parts (unit section, page or part), from part \"from\", up to max_chars; when truncated is true, read on from \"next\" (a long PDF is read up to 400 pages a call: \"next\" names the first page not yet read). Also the title, the final URL after redirects, the content type, pages with no text layer, the links found (text and absolute URL, first 25 with the total), and needs_browser when a plain fetch cannot see the page. A refused address is not a public page: tell the user it cannot be fetched and why. A PDF larger than the limit is not read: give the size and the link.",
+      "level": 0,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 2000
+          },
+          "from": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "max_chars": {
+            "type": "integer",
+            "minimum": 4000,
+            "maximum": 60000,
+            "default": 20000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "url",
+          "final_url",
+          "title",
+          "content_type",
+          "kind",
+          "unit",
+          "parts",
+          "total_parts",
+          "total_chars",
+          "truncated",
+          "links",
+          "total_links",
+          "fetched_at",
+          "needs_browser"
+        ],
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "final_url": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": "string"
+          },
+          "charset": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "html",
+              "pdf",
+              "text",
+              "json"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "section",
+              "page",
+              "part"
+            ]
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer"
+                },
+                "heading": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "clipped": {
+                  "type": "boolean"
+                },
+                "chars": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "total_parts": {
+            "type": "integer"
+          },
+          "total_chars": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "integer"
+          },
+          "unreadable_pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "total_links": {
+            "type": "integer"
+          },
+          "fetched_at": {
+            "type": "string"
+          },
+          "body_truncated": {
+            "type": "boolean"
+          },
+          "needs_browser": {
+            "type": "boolean"
+          },
+          "browser_reason": {
+            "type": "string",
+            "enum": [
+              "javascript",
+              "blocked",
+              "sign_in"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pages_find",
+      "name": "Find On Page",
+      "description": "Fetch a page and find a phrase (or up to ten phrases), matched without regard to case or line breaks. Each match comes with its section or page number, heading and a short surrounding quote. \"absent\" lists the phrases the page does not contain: say plainly that the page does not mention them, never fill the gap from memory. A PDF is searched up to 400 pages from page \"from\"; \"searched\" and \"next\" say which pages were looked at, so say \"not in pages 1-400\" rather than \"not in the document\".",
+      "level": 0,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 2000
+          },
+          "phrase": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "phrases": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "from": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "url",
+          "final_url",
+          "title",
+          "unit",
+          "phrases",
+          "absent",
+          "matches",
+          "total_matches",
+          "more",
+          "needs_browser"
+        ],
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "final_url": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "phrases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "phrase": {
+                  "type": "string"
+                },
+                "found": {
+                  "type": "boolean"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "absent": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "phrase": {
+                  "type": "string"
+                },
+                "number": {
+                  "type": "integer"
+                },
+                "heading": {
+                  "type": "string"
+                },
+                "quote": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "total_matches": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "searched": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "integer"
+              },
+              "to": {
+                "type": "integer"
+              },
+              "of": {
+                "type": "integer"
+              }
+            }
+          },
+          "next": {
+            "type": "integer"
+          },
+          "unreadable_pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "fetched_at": {
+            "type": "string"
+          },
+          "needs_browser": {
+            "type": "boolean"
+          },
+          "browser_reason": {
+            "type": "string",
+            "enum": [
+              "javascript",
+              "blocked",
+              "sign_in"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pages_save",
+      "name": "Save Page",
+      "description": "Hand a copy of a page over as a file, shared with the space, that another agent (such as Documents) can read by its id, file_ref: a PDF as its original bytes, a web page as Markdown of its readable text, anything else textual as plain text, each headed with the source URL and the fetch time. At most 8 MB less 64 KB (the most a file may be); a larger PDF is refused with its size and its link.",
+      "level": 0,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 2000
+          },
+          "filename": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "size",
+          "mime_type",
+          "kind",
+          "source_url",
+          "fetched_at"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "The id of the file handed over."
+          },
+          "filename": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": "string"
+          },
+          "fetched_at": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

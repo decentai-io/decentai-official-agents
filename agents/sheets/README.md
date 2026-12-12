@@ -9,8 +9,18 @@ Reads CSV, Excel (`.xlsx`), JSON and JSON Lines files; finds duplicates, gaps an
 lists by the rules you state; totals, pivots, filters and sorts into new files; checks JSON against a schema; and
 turns JSON into a table and back. Version 2.0.0 absorbs the JSON agent (`json_data`).
 
-No external service and no credential. Files come in as platform files — a person's upload in the chat, or a file
-another agent saved — by `file_ref`. Produced files go back as the call's files; the original is never modified.
+No external service and no credential. A file comes in by its id, in `file_ref` (a file a member attached, or one
+another call handed over), and is read through the file proxy as bytes. Produced files are handed over as the call's
+files, shared with the space; the original is never modified.
+
+## Try
+
+- **Inspect a file**: "Inspect the supplier price list: what columns does it have, and are there duplicates or missing prices?"
+- **Reconcile two lists**: "Reconcile the supplier price list with the product catalog by SKU and tell me what is only in one of them."
+- **Clean it**: "Produce a cleaned copy of the supplier price list with duplicates removed and prices as numbers, and tell me what you changed."
+- **مبيعات الفروع**: "اجمع مبيعات الفروع حسب الفرع والشهر في جدول محوري، وأعطني الملف."
+- **Check against a schema**: "Validate every order in the order export against the order schema and list what fails."
+- **JSON to a spreadsheet**: "Turn the orders in the order export into a CSV with the customer, the total and the date."
 
 ## Supported formats
 
@@ -44,7 +54,7 @@ another agent saved — by `file_ref`. Produced files go back as the call's file
 | `json_from_table` | 1 | CSV or a sheet to JSON, dotted columns nested again |
 
 A function that produces a file also writes a `job` record (what it read, what it wrote, its summary), so it is
-level 1; nothing here acts outside the platform. None is schedulable: each works on a file someone hands it.
+level 1; nothing here acts outside the space. None is meant for a schedule: each works on a file someone hands it.
 
 ## Numbers, the way the column writes them
 
@@ -61,7 +71,7 @@ level 1; nothing here acts outside the platform. None is schedulable: each works
 ## Honest about the file
 
 - **Nothing is cut silently.** A sheet past 100,000 rows of data, or a file past 1,500,000 cells, is refused with its
-  count. A file larger than a chat file may be (8 MiB less 64 KiB) is refused with its size before it is read.
+  count. A file larger than this agent reads at once (8 MiB less 64 KiB) is refused with its size before it is read.
 - **The header is found** under titles, a report date or blank rows, or named with `header_row`; row numbers are the
   sheet's own.
 - **Merged cells** carry their value over the whole range, so a merged region label is not read as blanks.
@@ -73,7 +83,7 @@ level 1; nothing here acts outside the platform. None is schedulable: each works
 - **Reconciliation is by hash**, near-linear: two lists of tens of thousands of rows take seconds.
 - **JSON is JSON:** `1` is not `true`, `"1"` is not `1`, `NaN` and `Infinity` are refused where they stand and never
   written; a JSON Lines line that doesn't parse is named by its number.
-- Parsing and writing run off the agent's loop, so one large file doesn't stall the chat's other calls.
+- Parsing and writing run off the agent's loop, so one large file doesn't stall the run's other calls.
 - A produced sheet whose words are mostly Arabic is set right to left.
 
 ## The JSON path language
@@ -86,7 +96,7 @@ an object. There is no arithmetic in a path; `json_filter` conditions compare in
 Sidra Office Supplies (fictional): a supplier price list with a duplicated row, a missing price and a price that is
 not a number, and the product catalog to reconcile it with; an Arabic branch sales report as Gulf Excel saves it
 (titles above the header, semicolons, a decimal comma); and an order export with gaps and the schema it should meet.
-All in `samples/` (`samples.yaml`).
+All in `samples/` (`samples.json`).
 
 ## Limits, and what is not verified
 

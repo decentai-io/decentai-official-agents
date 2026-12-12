@@ -102,11 +102,12 @@ def ok(found):
     return result
 
 
-def refused(found, kind=None):
+def refused(found, says=None):
+    """An error; its words say ``says``. A refusal's kind stays inside the run: the words carry what it means."""
     result, status = found
     assert status == "error", result
-    if kind:
-        assert result.get("kind") == kind, result
+    if says:
+        assert says in result["error"], result
     return result
 
 
@@ -124,10 +125,13 @@ class TestThePackage:
 
     def test_its_manifest_keeps_the_catalog_limits(self, agents):
         manifest = agents["onedrive"].manifest
-        assert manifest["agent"]["version"] == "2.1.0"
+        assert manifest["agent_version"] == "3.0.0"
         assert 35 <= len(manifest["functions"]) <= 50
-        assert len(manifest["agent"]["instructions"]) <= 4000 and len(manifest["agent"]["examples"]) <= 6
+        assert len(manifest["agent_description"]) <= 1024
+        for start in ("files_search", "files_list", "files_shared_with_me"):
+            assert start in manifest["agent_description"]
         for function in manifest["functions"]:
+            assert len(function["description"]) <= 1024, function["id"]
             assert function["id"].split("_")[0] in ("account", "files", "sharing", "word", "excel", "forms",
                                                     "watches"), function["id"]
             # Every function takes the account it works on.
@@ -137,13 +141,13 @@ class TestThePackage:
         shared = NOTES / "claude_pzs8sxrjxfjjc" / "side-session-notes" / \
             "local_b2eed548-08bf-4c4d-aff8-e51a2fab81a9" / "shared-secret-blocks.yaml"
         mine = resource(agents["onedrive"].manifest, "secrets", "microsoft")
-        assert mine["binding"] == {"cardinality": "many", "required": True}
         assert "MailboxSettings.Read" in mine["oauth"]["scopes"]
         if shared.is_file():
-            assert mine == yaml.safe_load(shared.read_text(encoding="utf-8"))["microsoft"][0]
+            block = yaml.safe_load(shared.read_text(encoding="utf-8"))["microsoft"][0]
+            assert mine["oauth"] == block["oauth"]
 
     def test_it_declares_every_host_a_download_or_upload_goes_to(self, agents):
-        hosts = set(agents["onedrive"].manifest["network"]["hosts"])
+        hosts = set(agents["onedrive"].manifest["network_hosts"])
         assert {"graph.microsoft.com", "*.sharepoint.com", "*.1drv.com", "*.microsoftpersonalcontent.com",
                 "*.svc.ms", "*.storage.live.com", "*.livefilestore.com", "*.onedrive.com"} == hosts
 
@@ -155,14 +159,14 @@ class TestThePackage:
             "files_upload", "files_create_folder", "files_move", "files_move_many", "files_copy", "files_delete",
             "files_restore", "word_apply", "excel_write", "excel_add_rows"}
         assert levels["files_download"] == 0
-        schedulable = [f for f in agents["onedrive"].manifest["functions"] if f.get("schedulable")]
-        assert [f["id"] for f in schedulable] == ["watches_check"]
-        assert schedulable[0]["level"] == 1 and "model" not in schedulable[0]["calls"]
-        assert all("record.create:microsoft" not in f["calls"] for f in schedulable)
+        # The one check put on a schedule runs unattended: it is low, and its description says so.
+        check = next(f for f in agents["onedrive"].manifest["functions"] if f["id"] == "watches_check")
+        assert check["level"] == 1 and "schedule" in check["description"]
 
     def test_what_people_wrote_is_kept_encrypted(self, agents):
         manifest = agents["onedrive"].manifest
-        storage = {(r["id"], f["name"]): f["storage"] for r in manifest["resources"]["data"] for f in r["fields"]}
+        storage = {(r["id"], f["id"]): f.get("storage", "values") for r in manifest["records"]["data"]
+                   for f in r["fields"]}
         for field in [("share", "who"), ("share", "link"), ("edit", "old_text"), ("edit", "new_text"),
                       ("edit", "note"), ("write", "written"), ("write", "previous"), ("watch", "note")]:
             assert storage[field] == "values", field
@@ -179,13 +183,13 @@ class TestAccounts:
 
     def test_with_two_accounts_the_call_names_one(self, agents, work, personal):
         ex, _ = chat(work, personal.secret(ref="secret_personal"))
-        assert "Several" in refused(call(agents, ex, "files_search", {"query": "lease"}), "auth")["error"]
+        assert "Several" in refused(call(agents, ex, "files_search", {"query": "lease"}))["error"]
         found = ok(call(agents, ex, "files_search", {"query": "lease", "account": "outlook"}))
         assert [i["name"] for i in found["items"]] == ["Riverside office lease.pdf"]
 
     def test_an_expired_token_says_reconnect(self, agents, work):
         provider = Records(secrets={"microsoft": work.secret(access_token="expired")})
-        result = refused(run(Chat(provider).invoke(agents["onedrive"], "files_search", {"query": "lease"})), "auth")
+        result = refused(run(Chat(provider).invoke(agents["onedrive"], "files_search", {"query": "lease"})))
         assert "reconnect" in result["error"]
 
 
@@ -235,34 +239,34 @@ class TestDownloading:
     def test_a_work_file_comes_from_sharepoint_without_the_token(self, agents, work):
         ex, _ = chat(work)
         result = ok(call(agents, ex, "files_download", {"item_id": work.lease}))
-        assert ex.files[result["file_ref"]]["content"] == LEASE
+        assert ex.files[result["file_id"]]["content"] == LEASE
         fetched = work.asked(work.download_host, "/download/")
         assert len(fetched) == 1 and "Authorization" not in fetched[0]["headers"]
 
     def test_a_personal_file_comes_from_microsoftpersonalcontent(self, agents, personal):
         ex, _ = chat(personal)
         result = ok(call(agents, ex, "files_download", {"item_id": personal.lease}))
-        assert ex.files[result["file_ref"]]["content"] == LEASE
+        assert ex.files[result["file_id"]]["content"] == LEASE
         assert work_hosts(personal) == {"my.microsoftpersonalcontent.com"}
 
     def test_without_a_download_url_the_redirect_is_followed_without_the_token(self, agents, personal):
         personal.hide_download_url = True
         ex, _ = chat(personal)
         result = ok(call(agents, ex, "files_download", {"item_id": personal.lease}))
-        assert ex.files[result["file_ref"]]["content"] == LEASE
+        assert ex.files[result["file_id"]]["content"] == LEASE
         assert work_hosts(personal) == {"public.bn1302.files.1drv.com"}
 
     def test_a_pdf_conversion_comes_from_the_media_proxy(self, agents, work):
         ex, _ = chat(work)
         result = ok(call(agents, ex, "files_download", {"item_id": work.proposal, "as_pdf": True}))
         assert result["filename"] == "Harbourline proposal.pdf"
-        assert ex.files[result["file_ref"]]["content"].startswith(b"%PDF-1.7")
+        assert ex.files[result["file_id"]]["content"].startswith(b"%PDF-1.7")
         assert work.asked(work.MEDIA_HOST, "/transform/pdf/")
 
     def test_a_file_someone_shared_is_fetched_from_their_drive(self, agents, work):
         ex, _ = chat(work)
         result = ok(call(agents, ex, "files_download", {"item_id": work.floor_plan, "drive_id": work.dana_drive}))
-        assert ex.files[result["file_ref"]]["content"] == FLOOR_PLAN
+        assert ex.files[result["file_id"]]["content"] == FLOOR_PLAN
 
     def test_the_old_manifests_hosts_would_have_refused_the_download(self, agents, work):
         agent = agents["onedrive"].declaring(["graph.microsoft.com"])
@@ -273,7 +277,7 @@ class TestDownloading:
     def test_a_file_over_the_chat_limit_is_refused_before_a_byte_is_read(self, agents, work):
         big = work.add_file("/Media", "Showroom walkthrough.mp4", b"\0" * (8 * 1024 * 1024))
         ex, _ = chat(work)
-        result = refused(call(agents, ex, "files_download", {"item_id": big}), "too_large")
+        result = refused(call(agents, ex, "files_download", {"item_id": big}), "at most")
         assert "8.0 MB" in result["error"] and "sharepoint.com" in result["error"]
         assert not work.asked(work.download_host, "/download/")
 
@@ -281,9 +285,18 @@ class TestDownloading:
 class TestFiling:
     def test_a_small_file_goes_up_in_one_request_and_never_overwrites(self, agents, work):
         ex, _ = chat(work)
-        ref = ex.file("Riverside office lease.pdf", b"%PDF new lease")
-        result = ok(call(agents, ex, "files_upload", {"file_ref": ref, "folder_path": "/Contracts"}))
+        file = ex.file("Riverside office lease.pdf", b"%PDF new lease")
+        result = ok(call(agents, ex, "files_upload", {"file_id": file, "name": "Riverside office lease.pdf",
+                                                      "folder_path": "/Contracts"}))
         assert result["item"]["name"] == "Riverside office lease 1.pdf" and result["how"] == "one request"
+
+    def test_a_file_given_no_name_is_named_by_its_id_and_its_kind(self, agents, work):
+        """A file comes with no name of its own: the bytes say what it is."""
+        ex, _ = chat(work)
+        file = ex.file("anything.pdf", b"%PDF new lease")
+        result = ok(call(agents, ex, "files_upload", {"file_id": file, "folder_path": "/Contracts"}))
+        assert result["item"]["name"] == f"{file}.pdf"
+        refused(call(agents, ex, "files_upload", {"file_id": "f_unknown", "folder_path": "/Contracts"}), "no file")
 
     def test_words_are_saved_as_a_new_file(self, agents, work):
         # Seen live: "save this as a file in my OneDrive" had no way but a chat file.
@@ -298,8 +311,9 @@ class TestFiling:
     def test_a_large_file_goes_up_through_a_session_in_320_kib_fragments(self, agents, work):
         data = bytes(range(256)) * (5 * 1024 * 1024 // 256 + 77)
         ex, _ = chat(work)
-        ref = ex.file("عرض الأسعار.pdf", data)
-        result = ok(call(agents, ex, "files_upload", {"file_ref": ref, "folder_path": "/Contracts"}))
+        file = ex.file("عرض الأسعار.pdf", data)
+        result = ok(call(agents, ex, "files_upload", {"file_id": file, "name": "عرض الأسعار.pdf",
+                                                      "folder_path": "/Contracts"}))
         assert result["how"] == "upload session" and result["item"]["name"] == "عرض الأسعار.pdf"
         assert work.content(result["item"]["item_id"]) == data
         parts = work.asked(work.upload_host, "/up/", "PUT")
@@ -311,7 +325,7 @@ class TestFiling:
         moved = ok(call(agents, ex, "files_move", {"item_id": work.lease, "to_folder_id": folder["item_id"],
                                                    "new_name": "Lease 2026.pdf"}))["item"]
         assert moved["folder"] == "/Contracts/2026" and moved["name"] == "Lease 2026.pdf"
-        refused(call(agents, ex, "files_create_folder", {"name": "2026", "folder_path": "/Contracts"}), "conflict")
+        refused(call(agents, ex, "files_create_folder", {"name": "2026", "folder_path": "/Contracts"}), "already")
 
     def test_move_many_moves_the_rest_when_one_fails(self, agents, work):
         notes = work.add_file("/", "Notes.txt", b"n")
@@ -349,7 +363,7 @@ class TestFiling:
         ex, _ = chat(work)
         deleted = ok(call(agents, ex, "files_delete", {"item_id": work.lease}))
         assert work.lease in work.recycle and "OneDrive on the web" in deleted["note"]
-        assert refused(call(agents, ex, "files_restore", {"item_id": work.lease}), "unsupported")
+        assert refused(call(agents, ex, "files_restore", {"item_id": work.lease}), "work or school")
         ex, _ = chat(personal)
         ok(call(agents, ex, "files_delete", {"item_id": personal.lease}))
         restored = ok(call(agents, ex, "files_restore", {"item_id": personal.lease}))["item"]
@@ -396,8 +410,7 @@ class TestSharing:
 
     def test_an_organization_link_on_a_personal_account_is_refused_clearly(self, agents, personal):
         ex, _ = chat(personal)
-        result = refused(call(agents, ex, "sharing_link", {"item_id": personal.lease, "link_scope": "organization"}),
-                         "unsupported")
+        result = refused(call(agents, ex, "sharing_link", {"item_id": personal.lease, "link_scope": "organization"}))
         assert "work or school" in result["error"]
         assert "anyone" in refused(call(agents, ex, "sharing_link", {"item_id": personal.lease}))["error"]
         assert not personal.asked(GRAPH, "/createLink")
@@ -444,21 +457,20 @@ class TestWord:
         ex, provider = chat(work)
         edit = ok(call(agents, ex, "word_propose", {"item_id": work.proposal, "paragraph": 3, "new_text": TEN_DAYS}))
         work.save_as(work.proposal, proposal(delivery="Delivery takes a month."), DANA)
-        result = refused(call(agents, ex, "word_apply", {"edit_ref": edit["edit_ref"]}), "conflict")
-        assert "changed" in result["error"]
+        result = refused(call(agents, ex, "word_apply", {"edit_ref": edit["edit_ref"]}), "changed")
         assert provider.data["edit"][edit["edit_ref"]]["keys"]["status"] == "refused"
 
     def test_a_save_between_the_check_and_the_put_is_refused_by_microsoft(self, agents, work):
         ex, _ = chat(work)
         edit = ok(call(agents, ex, "word_propose", {"item_id": work.proposal, "paragraph": 3, "new_text": TEN_DAYS}))
         work.before_put = lambda item_id: work.save_as(item_id, proposal(), DANA)
-        refused(call(agents, ex, "word_apply", {"edit_ref": edit["edit_ref"]}), "conflict")
+        refused(call(agents, ex, "word_apply", {"edit_ref": edit["edit_ref"]}), "changed")
 
     def test_a_locked_document_is_reported_as_locked_and_the_edit_waits(self, agents, work):
         ex, provider = chat(work)
         edit = ok(call(agents, ex, "word_propose", {"item_id": work.proposal, "paragraph": 3, "new_text": TEN_DAYS}))
         work.locked.add(work.proposal)
-        result = refused(call(agents, ex, "word_apply", {"edit_ref": edit["edit_ref"]}), "locked")
+        result = refused(call(agents, ex, "word_apply", {"edit_ref": edit["edit_ref"]}))
         assert "locked" in result["error"] and "open" in result["error"]
         assert provider.data["edit"][edit["edit_ref"]]["keys"]["status"] == "proposed"
         work.locked.clear()
@@ -479,7 +491,7 @@ class TestExcel:
         ex, _ = chat(personal)
         for name, inputs in [("excel_find", {}), ("excel_rows", {"workbook_id": "x", "table": "Orders"}),
                              ("forms_find", {})]:
-            assert "work or school" in refused(call(agents, ex, name, inputs), "unsupported")["error"]
+            assert "work or school" in refused(call(agents, ex, name, inputs))["error"]
         assert not personal.asked(GRAPH, "/workbook")
 
     def test_inside_a_workbook_and_its_table(self, agents, work):
@@ -518,7 +530,7 @@ class TestExcel:
         work.throttle("/range(address='D1:D1')", times=1, status=504, method="PATCH")
         ex, provider = chat(work)
         result = refused(call(agents, ex, "excel_write", {"workbook_id": work.orders, "writes": [
-            {"worksheet": "Orders", "address": "D1", "values": [["Note"]]}]}), "unknown")
+            {"worksheet": "Orders", "address": "D1", "values": [["Note"]]}]}))
         assert "may or may not" in result["error"]
         assert len(work.asked(GRAPH, "range(address='D1:D1')", "PATCH")) == 1
         assert [r["keys"]["status"] for r in provider.data["write"].values()] == ["unknown"]

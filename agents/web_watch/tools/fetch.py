@@ -2,7 +2,7 @@
 
 An assistant that can be told "read this link" is a server-side request
 forgery waiting to happen: the link can name the cloud's metadata
-service, a database on the private network, or the platform itself.
+service, a database on the private network, or the engine itself.
 So every fetch here, including every hop of a redirect:
 
 - accepts only http and https, with no user name or password in it;
@@ -13,12 +13,12 @@ So every fetch here, including every hop of a redirect:
   name that resolves to a public address for the check and a private
   one for the connection (DNS rebinding) is still refused;
 - follows at most five redirects, by hand, re-checking each;
-- stops reading past a size cap (a chat file's most), and gives up on a
+- stops reading past a size cap (the most a file may be), and gives up on a
   slow server; a PDF larger than the cap is refused, before its bytes
   are read when the server says its size, since half a PDF is no PDF;
 - ignores proxy settings from the environment, because a proxy would
   make the connected address the proxy's rather than the target's —
-  all but the platform's own way out (see below);
+  all but the sandbox's own way out (see below);
 - says who it is: a plain User-Agent naming DecentAI.
 
 A page that answers with a sign-in (401) or a bot check (a challenge
@@ -32,7 +32,7 @@ declares (``<meta charset>``, ``http-equiv``, an XML declaration), then
 UTF-8, then a guess — never failing the page on a stray byte.
 
 ``fetch()`` runs a fetch in a thread, off the agent's loop: one slow
-site never stalls the chat's other calls.
+site never stalls the run's other calls.
 
 TEST-ONLY: ``DECENTAI_WEB_ALLOW_LOOPBACK=1`` in the environment permits
 loopback addresses (127.0.0.0/8 and ::1) and nothing else — never a
@@ -131,7 +131,7 @@ class AddressPolicy:
         if ip.is_loopback:
             if os.environ.get(LOOPBACK_VARIABLE) == "1":
                 return ""
-            return f"{ip} is a loopback address (this machine)"
+            return f"{ip} is a loopback address (this host)"
         if ip.is_unspecified:
             return f"{ip} is the unspecified address"
         if ip.is_link_local:
@@ -483,7 +483,7 @@ class SafeFetcher:
         amount = size_words if exact else f"more than {size_words}"
         return FetchError(
             "too_large", f"The PDF at {url} is {amount}; this agent reads PDFs of at most "
-                         f"{limit_words} (the most a chat file can be), so it was not "
+                         f"{limit_words} (the most a file can be), so it was not "
                          f"read. Open it from its link instead: {url}", size=size, limit=self.max_bytes)
 
     @staticmethod

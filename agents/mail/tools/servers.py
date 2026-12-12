@@ -13,12 +13,11 @@ speaks to a mail server in the clear, except to the loopback servers
 of its own tests.
 
 Every connection is opened with the standard's Tunnel: through the
-sandbox's way out, which opens the hosts and ports below, the ones the
-manifest declares, and a server an account names. A server named in
-the account is opened on the web's ports only, unless the port is
-written with it (imap.example.com:993): so it is read with its port,
-and connected to on that port, or on mail's own ports when none is
-written.
+sandbox's way out, which opens the hosts and ports the manifest
+declares (the common providers' servers, below and beyond), and those
+a member adds in the agent's settings, as imap.example.com:993. A
+server named in the account is read with its port, and connected to
+on that port, or on mail's own ports when none is written.
 """
 
 from __future__ import annotations
@@ -56,7 +55,7 @@ APP_PASSWORDS = {
 
 class MailError(Exception):
     """A failure the assistant can word: ``auth`` (the sign-in was
-    refused), ``refused`` (the platform would not open the connection),
+    refused), ``refused`` (the way out would not open the connection),
     ``network`` (the server did not answer), ``server`` (the server
     answered with an error), ``not_found``, ``unknown`` (a message was
     handed over and no answer came back: nobody knows whether it was
@@ -151,10 +150,12 @@ class Account:
             return Tunnel.open(host, port, timeout=SECONDS)
         except TunnelRefused as exc:
             if exc.status == 403:
-                written = (f" A server named in the account is reached on the port written with it: "
-                           f"give it as {host}:{port}." if host in self.portless else "")
-                raise MailError("refused", f"The platform refused the connection "
-                                           f"to {host}:{port}: {exc.reason.rstrip('.')}.{written}")
+                written = (f" The account names {host} without a port, so it is reached on mail's own port "
+                           f"{port}." if host in self.portless else "")
+                raise MailError("refused", f"The connection to {host}:{port} was refused: "
+                                           f"{exc.reason.rstrip('.')}.{written} A mail server is reached "
+                                           f"once a member adds it, with its port, in this agent's settings: "
+                                           f"{host}:{port}.")
             raise MailError("network", f"{host} could not be reached on port "
                                        f"{port}: {exc.reason}")
         except OSError as exc:

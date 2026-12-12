@@ -17,8 +17,8 @@ class CompareTool(ToolBase):
 
     async def versions(self, call):
         try:
-            a = await load(call, "source", str(call.inputs["file_ref_a"]))
-            b = await load(call, "source", str(call.inputs["file_ref_b"]))
+            a = await load(call, str(call.inputs["file_ref_a"]))
+            b = await load(call, str(call.inputs["file_ref_b"]))
         except Refused as refused:
             return refused.answer()
         for loaded, label in ((a, "first"), (b, "second")):

@@ -30,6 +30,8 @@ PART = 5000
 SCANNED_BELOW = 40
 PICTURE_KINDS = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp", ".gif": "gif", ".tif": "tiff",
                  ".tiff": "tiff", ".bmp": "bmp", ".heic": "heic", ".heif": "heic"}
+#: The brands of an ISO box that make a file a HEIC or HEIF photo.
+HEIC_BRANDS = (b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1")
 UNITS = {"pdf": "page", "docx": "part", "text": "part", "markdown": "part", "csv": "part", "pptx": "slide",
          "image": "picture"}
 
@@ -72,9 +74,17 @@ class Loaded:
         return hashlib.sha256(self.raw).hexdigest()
 
 
+def heic(filename: str, raw: bytes) -> bool:
+    """A HEIC or HEIF photo, by its name or by its bytes: an ISO box ``ftyp`` of one of its brands."""
+    return Path((filename or "").lower()).suffix in (".heic", ".heif") or (
+        raw[4:8] == b"ftyp" and raw[8:12] in HEIC_BRANDS)
+
+
 def kind_of(filename: str, raw: bytes) -> str:
     name = (filename or "").lower()
     suffix = Path(name).suffix
+    if heic(filename, raw):
+        return "image"
     if raw[:5] == b"%PDF-" or suffix == ".pdf":
         return "pdf"
     if raw[:2] == b"PK":
@@ -120,12 +130,12 @@ def decoded(raw: bytes):
     return (arabic, "cp1256") if arabic_letters >= western_letters else (western, "cp1252")
 
 
-async def load(call, resource_id: str, file_ref: str) -> Loaded:
-    """A file handed to the call, or one of the resource's by its ref: its size checked before it is read, then
-    parsed off the agent's loop."""
+async def load(call, file_ref: str) -> Loaded:
+    """A file by its id: its size checked before it is read, then parsed off the agent's loop. A run is given a
+    file's bytes and not its name: it is named by its id, with the extension its bytes say."""
     import asyncio
 
-    path = await call.file(file_ref, resource_id)
+    path = await call.file(file_ref)
     check_size(path)
     raw = await asyncio.to_thread(path.read_bytes)
     return await asyncio.to_thread(parse, file_ref, path.name, raw)
@@ -143,7 +153,7 @@ def parse(file_ref: str, filename: str, raw: bytes) -> Loaded:
     elif kind == "image":
         loaded.pages, loaded.unreadable = [""], [1]
         loaded.pictures = {1: 1}
-        if Path(filename.lower()).suffix in (".heic", ".heif"):
+        if heic(filename, raw):
             loaded.problem = ("A HEIC photo can't be opened here: save it as JPEG or PNG (on an iPhone, Settings > "
                               "Camera > Formats > Most Compatible) and attach it again.")
     elif kind == "unsupported":

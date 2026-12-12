@@ -52,7 +52,7 @@ class SlackClient(Http):
     BASE = API_BASE_URL
 
     def __init__(self, secret: dict[str, Any]):
-        # A connected account: the platform ran the sign-in and holds a long-lived user token (rotation is off).
+        # A connected account: the engine ran the sign-in and holds a long-lived user token (rotation is off).
         super().__init__(token=str(secret.get("access_token") or ""), api_base_url=secret.get("api_base_url"))
         self.account = str(secret.get("account") or "")
         self._me: dict[str, Any] | None = None
@@ -72,12 +72,12 @@ class SlackClient(Http):
     def failed(method: str, answer: dict[str, Any]) -> HttpError:
         error = str(answer.get("error") or "unknown_error")
         if error in AUTH_ERRORS:
-            return HttpError("auth", f"Slack no longer accepts this connection ({error}): reconnect the account from "
-                                     f"the agent's Credentials.")
+            return HttpError("auth", f"Slack no longer accepts this connection ({error}): a member reconnects the "
+                                     f"account in the space's secrets.")
         if error == "missing_scope":
             needed = str(answer.get("needed") or "a permission")
             return HttpError("scope", f"Slack refused {method}: the account was connected without {needed}. "
-                                      f"Reconnect it from the agent's Credentials to grant it.")
+                                      f"A member reconnects it in the space's secrets to grant it.")
         if error in NOT_FOUND_ERRORS:
             return HttpError("not_found", f"Slack has no such conversation, message, file or person ({error}).")
         if error in DENIED_ERRORS:
@@ -166,7 +166,7 @@ class SlackClient(Http):
         return (await self.call("files.info", {"file": file_id, "count": 1})).get("file") or {}
 
     async def file_bytes(self, url: str, name: str) -> bytes:
-        """A file's bytes from Slack's file host, with the token, held to what a chat file may be. The token goes
+        """A file's bytes from Slack's file host, with the token, held to what a file may be. The token goes
         to Slack's own hosts only."""
         if host_of(url) not in {FILES_HOST, host_of(self.base)}:
             raise HttpError("invalid", f"{name} is kept outside Slack ({host_of(url) or 'no host'}): open it from "
@@ -335,5 +335,5 @@ async def conversation_name(conversation: dict[str, Any], people: People, client
 
 
 def too_large(name: str, size: int, link: str) -> HttpError:
-    return HttpError("too_large", f"{name} is {human_size(size)}; at most {human_size(FILE_MOST)} can be brought "
-                                  f"into the chat. Open it in Slack instead{f': {link}' if link else ''}.")
+    return HttpError("too_large", f"{name} is {human_size(size)}; at most {human_size(FILE_MOST)} can be handed "
+                                  f"over as a file. Open it in Slack instead{f': {link}' if link else ''}.")

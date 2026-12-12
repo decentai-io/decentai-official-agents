@@ -54,7 +54,8 @@ class WatchesTool(ToolBase):
             try:
                 closed = await close(call, resource, ref)
             except ResourceDenied as refused:
-                if refused.code in ("not_found", "invalid", ""):
+                # No such record of this kind (the runtime's "not found"): try the next kind.
+                if refused.code in ("not found", "not_found", "invalid request", "invalid", ""):
                     continue
                 raise
             return {**closed, "kind": kind}, "success"

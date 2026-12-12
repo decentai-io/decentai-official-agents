@@ -1,0 +1,2965 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "google_calendar",
+  "agent_name": "Google Calendar",
+  "agent_version": "3.0.0",
+  "agent_description": "Google Calendar and Google Tasks, as Google's own app pairs them, for one or several Google accounts. See what is on in your own time zone, find a time when everyone is free on your working days, book with a Meet link, move, invite, answer or cancel; keep your Google Tasks lists, and hear what was completed or changed in them. Several accounts may be connected: pass account (the address) when the person names one; a refusal listing accounts means ask which. Start with account_status for the zone and today's date; resolve \"tomorrow\" or \"Thursday\" from that today, say the dates you took, and confirm before booking. Times without an offset are in the calendar's zone (or timezone). Attendees are email addresses: never guess one; ask, or take it from a mail thread.",
+  "network_hosts": [
+    "www.googleapis.com",
+    "tasks.googleapis.com"
+  ],
+  "functions": [
+    {
+      "id": "account_status",
+      "name": "Accounts",
+      "description": "Each connected Google account (or the one named): whether it answers, its calendar's time zone and today's date there, and whether Google Tasks answers too. Start here: resolve \"tomorrow\" or \"Thursday\" from this today, and say the dates you took.",
+      "level": 0,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "accounts"
+        ],
+        "properties": {
+          "problem": {
+            "type": "string"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "account",
+                "connected"
+              ],
+              "properties": {
+                "account": {
+                  "type": "string"
+                },
+                "connected": {
+                  "type": "boolean"
+                },
+                "timezone": {
+                  "type": "string"
+                },
+                "today": {
+                  "type": "string"
+                },
+                "problem": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "calendars_list",
+      "name": "List Calendars",
+      "description": "Every calendar the account can see, the primary first, with its id, access and time zone. A calendar_id elsewhere defaults to primary.",
+      "level": 0,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "account",
+          "calendars"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "calendars": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "calendar_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "primary": {
+                  "type": "boolean"
+                },
+                "access": {
+                  "type": "string"
+                },
+                "timezone": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "events_list",
+      "name": "List Events",
+      "description": "Events from time_min to time_max (ISO 8601; a date is its midnight; default today), in the calendar's zone or timezone, oldest first, each occurrence of a recurring event its own row. An all-day event's end is its last day. query searches the text. page_token continues.",
+      "level": 0,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "primary"
+          },
+          "time_min": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40
+          },
+          "time_max": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 250,
+            "default": 50
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "calendar_id",
+          "timezone",
+          "today",
+          "events"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "calendar_id": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "event_id",
+                "summary",
+                "start",
+                "end",
+                "all_day"
+              ],
+              "properties": {
+                "event_id": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "string"
+                },
+                "end": {
+                  "type": "string"
+                },
+                "all_day": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "organizer": {
+                  "type": "string"
+                },
+                "i_organise": {
+                  "type": "boolean"
+                },
+                "my_response": {
+                  "type": "string"
+                },
+                "attendees": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "meet_link": {
+                  "type": "string"
+                },
+                "series_id": {
+                  "type": "string"
+                },
+                "recurrence": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "link": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "events_get",
+      "name": "Get Event",
+      "description": "One event whole, with each attendee's actual response (accepted, declined, tentative, needsAction) and its description.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "primary"
+          },
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1100
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "summary",
+          "start",
+          "end",
+          "responses"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "all_day": {
+            "type": "boolean"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "responses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "email": {
+                  "type": "string"
+                },
+                "response": {
+                  "type": "string"
+                },
+                "organizer": {
+                  "type": "boolean"
+                },
+                "optional": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "events_availability",
+      "name": "Check Availability",
+      "description": "Busy periods of the account's calendars and the attendees between time_min and time_max, from Google's free/busy, in the zone. unchecked names calendars that could not be read (not shared, unknown): never treat them as free.",
+      "level": 0,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "time_min",
+          "time_max"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "primary"
+          },
+          "calendars": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 300
+            }
+          },
+          "time_min": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40
+          },
+          "time_max": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "attendees": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "string",
+              "maxLength": 320
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "timezone",
+          "busy",
+          "unchecked"
+        ],
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "busy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "who": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "string"
+                },
+                "end": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "unchecked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "who": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "events_find_times",
+      "name": "Find Meeting Times",
+      "description": "Slots of duration_minutes from from_date to to_date (YYYY-MM-DD, at most 31 days) on working_days (default monday..friday; sunday..thursday in the Gulf), inside working_hours (HH:MM, default 09:00-17:00), outside avoid windows, with buffer_minutes clear around every meeting, not before not_before (default now). Pass working_days, working_hours, avoid and buffer_minutes as the person says. It is code: it proposes only slots free for the account and every attendee whose calendar could be read, and names the rest under unchecked: never call those free. At most per_day a day. Each is kept as a proposal to book by proposal_ref.",
+      "level": 1,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "duration_minutes",
+          "from_date",
+          "to_date"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "primary"
+          },
+          "calendars": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 300
+            }
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 720
+          },
+          "from_date": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 10
+          },
+          "to_date": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 10
+          },
+          "attendees": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "string",
+              "maxLength": 320
+            }
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "working_days": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "items": {
+              "type": "string",
+              "enum": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday"
+              ]
+            }
+          },
+          "working_hours": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "start": {
+                "type": "string",
+                "maxLength": 5,
+                "default": "09:00"
+              },
+              "end": {
+                "type": "string",
+                "maxLength": 5,
+                "default": "17:00"
+              }
+            }
+          },
+          "avoid": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "start",
+                "end"
+              ],
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "maxLength": 5
+                },
+                "end": {
+                  "type": "string",
+                  "maxLength": 5
+                }
+              }
+            }
+          },
+          "buffer_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120,
+            "default": 0
+          },
+          "not_before": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "max_candidates": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 5
+          },
+          "per_day": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 2
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "timezone",
+          "candidates",
+          "unchecked"
+        ],
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "proposal_ref": {
+                  "type": "string"
+                },
+                "start": {
+                  "type": "string"
+                },
+                "end": {
+                  "type": "string"
+                },
+                "weekday": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "unchecked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "who": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "events_create",
+      "name": "Add to My Calendar",
+      "description": "An event on the person's own calendar with nobody invited: a block of time, a reminder, a day off (all_day, with start and end as dates, end the last day). To invite anyone, use events_book. start with end or duration_minutes; recurrence is an RRULE; show_as free leaves the time free. Asked twice, the first is found (already: true).",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "summary",
+          "start"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "primary"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "start": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40
+          },
+          "end": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440
+          },
+          "all_day": {
+            "type": "boolean",
+            "default": false
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "recurrence": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "show_as": {
+            "type": "string",
+            "enum": [
+              "busy",
+              "free"
+            ],
+            "default": "busy"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "calendar_id",
+          "start",
+          "end",
+          "already"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "calendar_id": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "all_day": {
+            "type": "boolean"
+          },
+          "link": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "booking_ref": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "events_book",
+      "name": "Book a Meeting",
+      "description": "Invite attendees to a meeting: from a proposal (proposal_ref) or start with end or duration_minutes. Confirm the dates with the person first. The slot is re-checked first and refused if taken: offer another time, or book_anyway only when the person says so. meet adds a Google Meet link. send_updates: all (default, unless the person says otherwise), externalOnly or none. Invitations go out; invited is not accepted: events_get shows the responses. Asked twice for the same booking, the first is found (already: true), so an unknown result may be retried once.",
+      "level": 3,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "summary"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "calendars": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 300
+            }
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "proposal_ref": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "start": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40
+          },
+          "end": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "attendees": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "string",
+              "maxLength": 320
+            }
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "recurrence": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "meet": {
+            "type": "boolean",
+            "default": false
+          },
+          "send_updates": {
+            "type": "string",
+            "enum": [
+              "all",
+              "externalOnly",
+              "none"
+            ],
+            "default": "all"
+          },
+          "book_anyway": {
+            "type": "boolean",
+            "default": false
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "calendar_id",
+          "start",
+          "end",
+          "invited",
+          "notified",
+          "already",
+          "unchecked"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "calendar_id": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "invited": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notified": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "meet": {
+            "type": "string"
+          },
+          "meet_link": {
+            "type": "string"
+          },
+          "booking_ref": {
+            "type": "string"
+          },
+          "unchecked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "who": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "events_update",
+      "name": "Move or Edit Event",
+      "description": "Change an event this account organises (or may modify): summary, description, location, or its time. A new start moves the end with it, keeping the length, unless end or duration_minutes is given. An all-day event moves by dates. On a recurring series' id the whole series changes; on one occurrence's id, only it.",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "primary"
+          },
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1100
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "start": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40
+          },
+          "end": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "send_updates": {
+            "type": "string",
+            "enum": [
+              "all",
+              "externalOnly",
+              "none"
+            ],
+            "default": "all"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "start",
+          "end",
+          "notified"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "all_day": {
+            "type": "boolean"
+          },
+          "link": {
+            "type": "string"
+          },
+          "whole_series": {
+            "type": "boolean"
+          },
+          "notified": {
+            "type": "string"
+          },
+          "booking_ref": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "events_attendees",
+      "name": "Add or Remove Attendees",
+      "description": "Invite more people to an event (add) or take people off it (remove). Only the organiser may remove; adding needs the organiser or guests allowed to invite. send_updates tells them.",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "primary"
+          },
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1100
+          },
+          "add": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "string",
+              "maxLength": 320
+            }
+          },
+          "remove": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "string",
+              "maxLength": 320
+            }
+          },
+          "send_updates": {
+            "type": "string",
+            "enum": [
+              "all",
+              "externalOnly",
+              "none"
+            ],
+            "default": "all"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "attendees",
+          "added",
+          "removed"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "attendees": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "not_attending": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "notified": {
+            "type": "string"
+          },
+          "booking_ref": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "events_respond",
+      "name": "Answer an Invitation",
+      "description": "Accept, decline or answer tentative to an event this account is invited to; the organiser is told.",
+      "level": 3,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "response"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "primary"
+          },
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1100
+          },
+          "response": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "declined",
+              "tentative"
+            ]
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "send_updates": {
+            "type": "string",
+            "enum": [
+              "all",
+              "externalOnly",
+              "none"
+            ],
+            "default": "all"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "response"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "response": {
+            "type": "string"
+          },
+          "organizer": {
+            "type": "string"
+          },
+          "notified": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "events_cancel",
+      "name": "Cancel Event",
+      "description": "Cancel an event for everyone when this account organises it; otherwise decline it, since only the organiser can cancel. done says which happened (cancelled, declined, already_cancelled): tell the person which. told names who was told.",
+      "level": 3,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "calendar_id": {
+            "type": "string",
+            "maxLength": 300,
+            "default": "primary"
+          },
+          "event_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1100
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "send_updates": {
+            "type": "string",
+            "enum": [
+              "all",
+              "externalOnly",
+              "none"
+            ],
+            "default": "all"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "done",
+          "notified",
+          "told"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "done": {
+            "type": "string",
+            "enum": [
+              "cancelled",
+              "declined",
+              "already_cancelled"
+            ]
+          },
+          "notified": {
+            "type": "string"
+          },
+          "told": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "whole_series": {
+            "type": "boolean"
+          },
+          "why": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "lists_list",
+      "name": "List Task Lists",
+      "description": "Every Google Tasks list of the account, the default list first, with its id. Start here for tasks, then tasks_list.",
+      "level": 0,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "lists"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "lists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "list_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "default": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "lists_create",
+      "name": "Create Task List",
+      "description": "Make a new Google Tasks list.",
+      "level": 2,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "list_id",
+          "name"
+        ],
+        "properties": {
+          "list_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_list",
+      "name": "List Tasks",
+      "description": "A list's tasks (the default list when list_id is not given) in Google's own order, the person's, a page at a time: status open (default), completed or all; only those due before due_before (YYYY-MM-DD) when given. A subtask names its parent. Notes are clipped (tasks_get reads one whole). A page may hold fewer than max_results: follow next_page_token with the same inputs.",
+      "level": 0,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "list_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "completed",
+              "all"
+            ],
+            "default": "open"
+          },
+          "due_before": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 10
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "list_id",
+          "tasks"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "list_id": {
+            "type": "string"
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "task_id",
+                "list_id",
+                "title",
+                "status"
+              ],
+              "properties": {
+                "task_id": {
+                  "type": "string"
+                },
+                "list_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "due": {
+                  "type": "string"
+                },
+                "completed": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "parent": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_get",
+      "name": "Get Task",
+      "description": "One task whole, its notes (cut at max_note_chars) and its subtasks in order, each with its status.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "list_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "max_note_chars": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 8192,
+            "default": 2000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "list_id",
+          "title",
+          "status",
+          "note",
+          "note_truncated",
+          "subtasks"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "list_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "note_truncated": {
+            "type": "boolean"
+          },
+          "subtasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "task_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_create",
+      "name": "Create Task",
+      "description": "Add a task (to the default list when list_id is not given): title, due (YYYY-MM-DD only; Google keeps the date only) and a note; parent makes it a subtask; previous places it after that sibling.",
+      "level": 2,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "list_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "due": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 8192
+          },
+          "parent": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "previous": {
+            "type": "string",
+            "maxLength": 400
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "list_id",
+          "title",
+          "status"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "list_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "completed": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_update",
+      "name": "Update Task",
+      "description": "Change a task's title, due date or note. Only what is given changes; an empty due clears it.",
+      "level": 2,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "list_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "due": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 8192
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "list_id",
+          "title",
+          "status"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "list_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "completed": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_complete",
+      "name": "Complete Task",
+      "description": "Tick a task off; Google records when.",
+      "level": 2,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "list_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "list_id",
+          "title",
+          "status"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "list_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "completed": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_reopen",
+      "name": "Reopen Task",
+      "description": "Mark a completed task as needing action again.",
+      "level": 2,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "list_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "list_id",
+          "title",
+          "status"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "list_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "completed": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_move",
+      "name": "Move Task",
+      "description": "Move a task: to another list (to_list_id), under a parent (a subtask), after a sibling (previous), or to_top to make it a top-level task at the head of its list. Completed tasks can't be nested; repeating ones can't change list.",
+      "level": 2,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "list_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "to_list_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "parent": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "previous": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "to_top": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "list_id",
+          "title",
+          "status"
+        ],
+        "properties": {
+          "account": {
+            "type": "string"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "list_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "completed": {
+            "type": "string"
+          },
+          "updated": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_delete",
+      "name": "Delete Task",
+      "description": "Delete a task, with its subtasks. It cannot be undone; only on the person's explicit go-ahead.",
+      "level": 3,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "list_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "task_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "deleted",
+          "task_id"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_create",
+      "name": "Watch Google Tasks",
+      "description": "Start watching one list (list_id) or every list of the account for kind completed (default) or changed, from now in Google's clock (or since, ISO 8601). Record it once per request, then run watches_check on a schedule; never record a second watch for the same request. It never reports this agent's own edits. watches_list and watches_close manage the watches.",
+      "level": 1,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "changed"
+            ],
+            "default": "completed"
+          },
+          "list_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "since": {
+            "type": "string",
+            "maxLength": 40
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref",
+          "account",
+          "kind",
+          "list_id",
+          "list_name",
+          "since"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "list_id": {
+            "type": "string"
+          },
+          "list_name": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_check",
+      "name": "Check Google Tasks Watches",
+      "description": "What every active watch (or one, by watch_ref) saw since its last check: one row per task, oldest first, with its watch and kind; this agent's own edits are left out. A watch that fails is in problems and keeps its place; one whose list is gone is in closed. more says a later check continues. Safe to run on a schedule: rows is empty when nothing happened.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "watch_ref": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "checked",
+          "rows",
+          "problems",
+          "closed",
+          "more"
+        ],
+        "properties": {
+          "checked": {
+            "type": "integer"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "watch_ref": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "account": {
+                  "type": "string"
+                },
+                "list_id": {
+                  "type": "string"
+                },
+                "list_name": {
+                  "type": "string"
+                },
+                "task_id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "due": {
+                  "type": "string"
+                },
+                "completed": {
+                  "type": "string"
+                },
+                "updated": {
+                  "type": "string"
+                },
+                "parent": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "deleted": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "watch_ref": {
+                  "type": "string"
+                },
+                "watch": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "closed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "watch_ref": {
+                  "type": "string"
+                },
+                "watch": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_list",
+      "name": "List Watches",
+      "description": "The person's Google Tasks watches, with their account, kind, list and how far each has read.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "include_closed": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watches"
+        ],
+        "properties": {
+          "watches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "watch_ref": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "account": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "list_id": {
+                  "type": "string"
+                },
+                "list_name": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_close",
+      "name": "Stop a Watch",
+      "description": "Stop a watch for good; a schedule checking it hears nothing more from it.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "watch_ref"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320
+          },
+          "watch_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref",
+          "closed"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "records": {
+    "secrets": [
+      {
+        "id": "google",
+        "name": "Google Account",
+        "description": "A Google account, connected by signing in. Every Google agent asks for the same permissions, so one connected account can be granted to each of them. Its tokens are kept and refreshed for the agent, which is handed a short-lived access token and the address. An account connected before this version needs one reconnect to add the new permissions. api_base_url is for tests only; leave it empty.",
+        "fields": [
+          {
+            "id": "api_base_url",
+            "type": "string",
+            "name": "API Base URL (tests only)",
+            "storage": "keys"
+          }
+        ],
+        "oauth": {
+          "provider": "google",
+          "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
+          "token_url": "https://oauth2.googleapis.com/token",
+          "scopes": [
+            "openid",
+            "https://www.googleapis.com/auth/userinfo.email",
+            "https://www.googleapis.com/auth/gmail.modify",
+            "https://www.googleapis.com/auth/calendar",
+            "https://www.googleapis.com/auth/drive",
+            "https://www.googleapis.com/auth/spreadsheets",
+            "https://www.googleapis.com/auth/documents",
+            "https://www.googleapis.com/auth/forms.body.readonly",
+            "https://www.googleapis.com/auth/forms.responses.readonly",
+            "https://www.googleapis.com/auth/tasks"
+          ],
+          "authorize_params": {
+            "access_type": "offline",
+            "prompt": "consent"
+          },
+          "identity": {
+            "url": "https://openidconnect.googleapis.com/v1/userinfo",
+            "field": "email"
+          }
+        }
+      }
+    ],
+    "data": [
+      {
+        "id": "proposal",
+        "name": "Proposed Time",
+        "description": "One slot events_find_times offered, on which account and calendar, and whether it was booked.",
+        "fields": [
+          {
+            "id": "start",
+            "type": "string",
+            "name": "Start",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "end",
+            "type": "string",
+            "name": "End",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "timezone",
+            "type": "string",
+            "name": "Time Zone",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "calendar_id",
+            "type": "string",
+            "name": "Calendar",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "offered",
+              "booked",
+              "dropped"
+            ]
+          },
+          {
+            "id": "event_id",
+            "type": "string",
+            "name": "Event ID",
+            "storage": "keys"
+          },
+          {
+            "id": "attendees",
+            "type": "string",
+            "name": "Attendees",
+            "storage": "values"
+          }
+        ]
+      },
+      {
+        "id": "booking",
+        "name": "Calendar Change",
+        "description": "An event this agent created, moved, answered, declined or cancelled, with Google's id.",
+        "fields": [
+          {
+            "id": "event_id",
+            "type": "string",
+            "name": "Event ID",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "calendar_id",
+            "type": "string",
+            "name": "Calendar",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "start",
+            "type": "string",
+            "name": "Start",
+            "storage": "keys"
+          },
+          {
+            "id": "end",
+            "type": "string",
+            "name": "End",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "created",
+              "updated",
+              "responded",
+              "declined",
+              "cancelled"
+            ]
+          },
+          {
+            "id": "summary",
+            "type": "string",
+            "name": "Title",
+            "storage": "values"
+          },
+          {
+            "id": "attendees",
+            "type": "string",
+            "name": "Attendees",
+            "storage": "values"
+          }
+        ]
+      },
+      {
+        "id": "watch",
+        "name": "Google Tasks Watch",
+        "description": "What one account's list (or every list) has been read up to, for one kind of news (completed or changed): the time of the newest task handed on, as Google wrote it, the ids on that instant, and this agent's own edits to pass over.",
+        "fields": [
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "kind",
+            "type": "select",
+            "name": "Kind",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "completed",
+              "changed"
+            ]
+          },
+          {
+            "id": "list_id",
+            "type": "string",
+            "name": "List ID",
+            "storage": "keys"
+          },
+          {
+            "id": "list_name",
+            "type": "string",
+            "name": "List",
+            "storage": "keys"
+          },
+          {
+            "id": "label",
+            "type": "string",
+            "name": "Label",
+            "storage": "keys"
+          },
+          {
+            "id": "cursor",
+            "type": "string",
+            "name": "Read Up To",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "cursor_ids",
+            "type": "string",
+            "name": "Tasks At That Instant",
+            "storage": "keys"
+          },
+          {
+            "id": "own",
+            "type": "string",
+            "name": "This Agent's Own Edits",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "active",
+              "closed"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

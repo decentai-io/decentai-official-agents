@@ -16,7 +16,7 @@ async def opened(call, ref: Optional[str] = None, sheet: Optional[str] = None, h
     ref = str(ref if ref is not None else inputs["file_ref"])
     name = str(sheet if sheet is not None else inputs.get("sheet") or "")
     header = header if header is not None else inputs.get("header_row")
-    book = await load(call, "source", ref, name, int(header) if header else None)
+    book = await load(call, ref, name, int(header) if header else None)
     if book.problem and not book.sheets:
         raise Refused(book.problem)
     return book, book.sheet(name)

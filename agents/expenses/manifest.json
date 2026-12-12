@@ -1,0 +1,1484 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "expenses",
+  "agent_name": "Expenses",
+  "agent_version": "2.0.0",
+  "agent_description": "Turns receipts into an expense claim you can defend: every merchant, date and amount is read from the receipt's own text and quoted back, duplicates are matched in code, the company policy is applied as rules with their sources, and a claim becomes approved only on a named reviewer's word. Use it when someone has receipts to claim or a claim to review. A claim that already exists is found here, not in mail or files: list the claims (claims_list) and use its claim_ref. Never fill in an amount, a date or a currency yourself. Pass timezone (such as Asia/Dubai) where \"today\" matters.",
+  "functions": [
+    {
+      "id": "claims_list",
+      "name": "List Claims",
+      "description": "The person's claims, each with its claim_ref — how a claim that already exists is found before it is read, checked or turned into a workbook. Oldest first; only those of one status when status is given.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "submitted",
+              "approved",
+              "rejected",
+              "paid"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "claims"
+        ],
+        "properties": {
+          "claims": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "claim_ref": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "claimant": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "claims_create",
+      "name": "Create Claim",
+      "description": "A new claim in draft for a claimant, in the currency the person names (an ISO code such as AED, SAR or USD). Ask which currency the claim is in: never assume USD. Then read each receipt into it with receipts_read.",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "claimant",
+          "currency"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "claimant": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "claim_ref",
+          "status",
+          "currency"
+        ],
+        "properties": {
+          "claim_ref": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "claims_get",
+      "name": "Get Claim",
+      "description": "The claim with its receipts and totals by currency. With rates (one unit of a currency = rate in the claim's currency, e.g. {\"AED\": \"0.2723\"}), the other currencies' totals are also shown converted — for information only: the claim and its totals never change.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_ref"
+        ],
+        "properties": {
+          "claim_ref": {
+            "type": "string"
+          },
+          "rates": {
+            "type": "object",
+            "maxProperties": 20,
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "claim_ref",
+          "title",
+          "claimant",
+          "status",
+          "currency",
+          "receipts",
+          "totals",
+          "needs_attention"
+        ],
+        "properties": {
+          "claim_ref": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "claimant": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "decided_by": {
+            "type": "string"
+          },
+          "decided_on": {
+            "type": "string"
+          },
+          "needs_attention": {
+            "type": "integer"
+          },
+          "totals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "currency": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "receipts": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "for_information": {
+            "type": "object",
+            "properties": {
+              "note": {
+                "type": "string"
+              },
+              "converted": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "number"
+                    },
+                    "rate": {
+                      "type": "string"
+                    },
+                    "converted": {
+                      "type": "number"
+                    },
+                    "into": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "no_rate": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "receipt_ref": {
+                  "type": "string"
+                },
+                "file_ref": {
+                  "type": "string"
+                },
+                "filename": {
+                  "type": "string"
+                },
+                "merchant": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "number"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "string"
+                },
+                "assumed": {
+                  "type": "string"
+                },
+                "duplicate_of": {
+                  "type": "string"
+                },
+                "read_from": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "claims_check",
+      "name": "Check Claim",
+      "description": "Duplicates (same merchant, date and amount, in this claim or any other; the receipt added first is the original), receipts needing review or manual entry, receipts in another currency, and policy exceptions from the loaded rules (meal allowance per day, hotel per night, taxi per trip, receipt required above an amount, claim window). Deterministic. as_of defaults to today in timezone. Run it before claims_workbook.",
+      "level": 1,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_ref"
+        ],
+        "properties": {
+          "claim_ref": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "claim_ref",
+          "receipts",
+          "ok",
+          "exceptions",
+          "rules_applied"
+        ],
+        "properties": {
+          "claim_ref": {
+            "type": "string"
+          },
+          "receipts": {
+            "type": "integer"
+          },
+          "ok": {
+            "type": "integer"
+          },
+          "rules_applied": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "exceptions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "receipt_ref": {
+                  "type": "string"
+                },
+                "filename": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "claims_workbook",
+      "name": "Claim Workbook",
+      "description": "The claim as an Excel file: Receipts (every field, status, what was verified and assumed, where it was read from, the file's id), Summary by category and currency, Exceptions, Rules applied, and with rates a For information sheet of converted totals. Runs the claim's check first, marking new duplicates as claims_check does. Read back before it is handed over as this call's file.",
+      "level": 1,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_ref"
+        ],
+        "properties": {
+          "claim_ref": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "rates": {
+            "type": "object",
+            "maxProperties": 20,
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "receipts",
+          "exceptions",
+          "verified"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "receipts": {
+            "type": "integer"
+          },
+          "exceptions": {
+            "type": "integer"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "claims_set_status",
+      "name": "Set Claim Status",
+      "description": "Move a claim: draft → submitted on the claimant's word, after the person confirms (declined, nothing changes); submitted → approved or rejected, and approved → paid, only with the reviewer's name in \"by\". A claim with receipts still needing review cannot be submitted. Approved and paid are a reviewer's decisions, recorded with the reviewer's name: never say a claim is approved or paid because it was prepared.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_ref",
+          "status"
+        ],
+        "properties": {
+          "claim_ref": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "approved",
+              "rejected",
+              "paid"
+            ]
+          },
+          "by": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "on_date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "claim_ref",
+          "status"
+        ],
+        "properties": {
+          "claim_ref": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "decided_by": {
+            "type": "string"
+          },
+          "decided_on": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "claims_delete",
+      "name": "Delete Claim",
+      "description": "A draft or rejected claim and its receipt records, after the person confirms; the receipt files are kept. A submitted, approved or paid claim is refused: it is the record of what was asked and decided.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_ref"
+        ],
+        "properties": {
+          "claim_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "claim_ref",
+          "deleted"
+        ],
+        "properties": {
+          "claim_ref": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "receipts": {
+            "type": "integer"
+          },
+          "released": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "receipts_read",
+      "name": "Read Receipt",
+      "description": "One receipt file, by its id, into a draft claim: text, PDF, a photo (JPEG, PNG, WebP) or a scanned PDF. A photo or scan is read off the picture by the session's model first, and every value is still checked against the text it read (read_from says picture). Merchant, date, currency, amount and a category are extracted and each is verified against the text: the amount must appear, the date must parse, the currency must be shown. Amounts in either decimal convention (12,50 or 12.50) and Arabic digits are read; an amount two conventions could read is asked, never guessed. A receipt showing only \"$\" has no currency until the person says which dollar: pass it as currency. A receipt in another currency is claimed in that currency and flagged. What is verified and what is assumed are listed; anything unverified marks it needs_review: ask the person for what is missing and confirm it with receipts_confirm. A receipt that can't be read is recorded as manual, for receipts_confirm.",
+      "level": 1,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_ref",
+          "file_ref"
+        ],
+        "properties": {
+          "claim_ref": {
+            "type": "string"
+          },
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "receipt_ref",
+          "status",
+          "category",
+          "verified",
+          "assumed"
+        ],
+        "properties": {
+          "receipt_ref": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "merchant": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "category": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assumed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "duplicate_of": {
+            "type": "string"
+          },
+          "read_from": {
+            "type": "string",
+            "enum": [
+              "text",
+              "picture"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "receipts_confirm",
+      "name": "Confirm Receipt",
+      "description": "A person confirms or corrects a receipt's fields; the receipt becomes confirmed. Required for manual receipts and any receipt needing review. The amount may be written either way (\"12,50\" or 12.5).",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "receipt_ref"
+        ],
+        "properties": {
+          "receipt_ref": {
+            "type": "string"
+          },
+          "merchant": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "amount": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "minimum": 0,
+            "maxLength": 30
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "meals",
+              "travel",
+              "accommodation",
+              "transport",
+              "office",
+              "other"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "receipt_ref",
+          "status"
+        ],
+        "properties": {
+          "receipt_ref": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "merchant": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "category": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "receipts_not_duplicate",
+      "name": "Not A Duplicate",
+      "description": "A person's word that a receipt flagged as a duplicate is a separate expense: it goes back to what it was read as, and is never matched to that receipt again.",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "receipt_ref"
+        ],
+        "properties": {
+          "receipt_ref": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "receipt_ref",
+          "status"
+        ],
+        "properties": {
+          "receipt_ref": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "not_duplicate_of": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "receipts_delete",
+      "name": "Delete Receipt",
+      "description": "A receipt taken out of a draft claim, after the person confirms; the file is kept. Receipts marked as duplicates of it are released. A receipt on a submitted claim is refused.",
+      "level": 2,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "receipt_ref"
+        ],
+        "properties": {
+          "receipt_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "receipt_ref",
+          "deleted"
+        ],
+        "properties": {
+          "receipt_ref": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "released": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "policies_load",
+      "name": "Load Policy",
+      "description": "Load the company policy once, from its file id: read with the session's model for the known rules (meal_max_per_day, hotel_max_per_night, taxi_max_per_trip, receipt_required_above, claim_within_days, alcohol_allowed), each with the sentence that states it, checked against the text, and where it was found. A policy of any length is read whole, in windows; a scanned one page by page off its pictures. Rules it does not state are not found, never assumed (set them with policies_set_rule); two parts that disagree are a conflict and set nothing; parts that couldn't be read are named. Replaces earlier rules of the same name.",
+      "level": 1,
+      "timeout_seconds": 600,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_ref"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "rules",
+          "not_found",
+          "unverified",
+          "windows"
+        ],
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule_ref": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "quote": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "boolean"
+                },
+                "place": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "not_found": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unverified": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "windows": {
+            "type": "integer"
+          },
+          "read_from": {
+            "type": "string"
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "readings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "unread": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "place": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "policies_set_rule",
+      "name": "Set Rule",
+      "description": "One rule set or corrected by a person (value as text, e.g. \"60\", \"60,50\" or \"yes\").",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "meal_max_per_day",
+              "hotel_max_per_night",
+              "receipt_required_above",
+              "taxi_max_per_trip",
+              "claim_within_days",
+              "alcohol_allowed"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "rule_ref",
+          "name",
+          "value"
+        ],
+        "properties": {
+          "rule_ref": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "policies_get",
+      "name": "Get Rules",
+      "description": "The rules in force, with their sources and where in the policy each was found.",
+      "level": 0,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "rules"
+        ],
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "rule_ref": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "quote": {
+                  "type": "string"
+                },
+                "place": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "records": {
+    "data": [
+      {
+        "id": "claim",
+        "name": "Expense Claim",
+        "description": "One claim — whose, what for, where it stands.",
+        "fields": [
+          {
+            "id": "title",
+            "type": "string",
+            "name": "Title",
+            "storage": "values",
+            "required": true
+          },
+          {
+            "id": "claimant",
+            "type": "string",
+            "name": "Claimant",
+            "storage": "values",
+            "required": true
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "draft",
+              "submitted",
+              "approved",
+              "rejected",
+              "paid"
+            ]
+          },
+          {
+            "id": "currency",
+            "type": "string",
+            "name": "Currency",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "created",
+            "type": "string",
+            "name": "Created",
+            "storage": "keys"
+          },
+          {
+            "id": "decided_by",
+            "type": "string",
+            "name": "Decided By",
+            "storage": "values"
+          },
+          {
+            "id": "decided_on",
+            "type": "string",
+            "name": "Decided On",
+            "storage": "keys"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "values"
+          }
+        ]
+      },
+      {
+        "id": "receipt",
+        "name": "Receipt",
+        "description": "One receipt in a claim — what was read, what was verified, what needs review.",
+        "fields": [
+          {
+            "id": "claim_ref",
+            "type": "string",
+            "name": "Claim",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "file_ref",
+            "type": "string",
+            "name": "File id",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "filename",
+            "type": "string",
+            "name": "Filename",
+            "storage": "values"
+          },
+          {
+            "id": "merchant",
+            "type": "string",
+            "name": "Merchant",
+            "storage": "values"
+          },
+          {
+            "id": "date",
+            "type": "string",
+            "name": "Date",
+            "storage": "keys"
+          },
+          {
+            "id": "currency",
+            "type": "string",
+            "name": "Currency",
+            "storage": "keys"
+          },
+          {
+            "id": "amount",
+            "type": "number",
+            "name": "Amount",
+            "storage": "values"
+          },
+          {
+            "id": "category",
+            "type": "select",
+            "name": "Category",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "meals",
+              "travel",
+              "accommodation",
+              "transport",
+              "office",
+              "other",
+              "unknown"
+            ]
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "extracted",
+              "needs_review",
+              "manual",
+              "confirmed",
+              "duplicate"
+            ]
+          },
+          {
+            "id": "read_status",
+            "type": "select",
+            "name": "Status Before Duplicate Check",
+            "storage": "keys",
+            "options": [
+              "extracted",
+              "needs_review",
+              "manual",
+              "confirmed"
+            ]
+          },
+          {
+            "id": "read_from",
+            "type": "select",
+            "name": "Read From",
+            "storage": "keys",
+            "options": [
+              "text",
+              "picture"
+            ]
+          },
+          {
+            "id": "added",
+            "type": "string",
+            "name": "Added",
+            "storage": "keys"
+          },
+          {
+            "id": "verified",
+            "type": "string",
+            "name": "Verified",
+            "storage": "values"
+          },
+          {
+            "id": "assumed",
+            "type": "string",
+            "name": "Assumed",
+            "storage": "values"
+          },
+          {
+            "id": "duplicate_of",
+            "type": "string",
+            "name": "Duplicate Of",
+            "storage": "keys"
+          },
+          {
+            "id": "not_duplicate_of",
+            "type": "string",
+            "name": "Not A Duplicate Of",
+            "storage": "values"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "values"
+          },
+          {
+            "id": "text_read",
+            "type": "string",
+            "name": "Text Read Off The Picture",
+            "storage": "values"
+          }
+        ]
+      },
+      {
+        "id": "rule",
+        "name": "Policy Rule",
+        "description": "One rule of the expense policy, with the sentence it came from.",
+        "fields": [
+          {
+            "id": "name",
+            "type": "select",
+            "name": "Rule",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "meal_max_per_day",
+              "hotel_max_per_night",
+              "receipt_required_above",
+              "taxi_max_per_trip",
+              "claim_within_days",
+              "alcohol_allowed"
+            ]
+          },
+          {
+            "id": "value",
+            "type": "string",
+            "name": "Value",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "quote",
+            "type": "string",
+            "name": "Source",
+            "storage": "keys"
+          },
+          {
+            "id": "source",
+            "type": "string",
+            "name": "Policy File",
+            "storage": "keys"
+          },
+          {
+            "id": "place",
+            "type": "string",
+            "name": "Where In The Policy",
+            "storage": "keys"
+          }
+        ],
+        "user_access": [
+          "create",
+          "update"
+        ]
+      }
+    ]
+  }
+}

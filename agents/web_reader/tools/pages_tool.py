@@ -24,7 +24,7 @@ LINKS_SHOWN = 25
 QUOTE_CONTEXT = 150
 MATCHES_PER_PHRASE = 10
 MATCHES_SHOWN = 25
-#: The most a file handed to the chat may be.
+#: The most a file handed over may be.
 MAX_SAVE_BYTES = FILE_MOST
 
 
@@ -184,7 +184,7 @@ class PagesTool(ToolBase):
                 suffix, mime = ".txt", "text/plain"
             raw, kind = text.encode("utf-8"), page.kind
         if len(raw) > MAX_SAVE_BYTES:
-            return {"error": f"The copy of {url} would be {human_size(len(raw))}, and a chat file "
+            return {"error": f"The copy of {url} would be {human_size(len(raw))}, and a file "
                              f"can be at most {human_size(MAX_SAVE_BYTES)}. It was not saved; "
                              f"pages_read reads it in parts, or open it from its link: {url}",
                     "kind": "too_large", "size": len(raw), "limit": MAX_SAVE_BYTES}, "error"

@@ -36,7 +36,7 @@ class ExtractTool(ToolBase):
 
     def __init__(self, agent):
         super().__init__(agent)
-        #: One confirm at a time per proposal in this chat, so two overlapping confirms make one task.
+        #: One confirm at a time per proposal in this run, so two overlapping confirms make one task.
         self._locks: dict[str, asyncio.Lock] = {}
 
     async def propose(self, call):

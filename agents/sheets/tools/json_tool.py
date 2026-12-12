@@ -25,7 +25,7 @@ TIME = re.compile(r"^\d{2}:\d{2}:\d{2}(\.\d+)?([Zz]|[+-]\d{2}:\d{2})?$")
 
 
 async def document(call, key: str = "file_ref"):
-    filename, raw = await raw_of(call, "source", str(call.inputs[key]))
+    filename, raw = await raw_of(call, str(call.inputs[key]))
     return await asyncio.to_thread(parse, str(call.inputs[key]), filename, raw)
 
 

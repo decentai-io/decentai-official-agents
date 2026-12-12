@@ -3,22 +3,25 @@ and run when they allow it.
 
 The order is fixed, and each step waits on the one before:
 
-1. the files handed to the call are read, and the model writes a
-   program that says what it needs;
-2. the program goes before the person: with the hosts it reaches, and
-   the package index when it needs a package the agent doesn't carry,
-   on network.open, which opens them for this call once they allow it;
-   with none, as a question in the chat that shows it;
+1. the files the call names are read, by their ids, and the model
+   writes a program that says what it needs;
+2. the program goes before the person, whole, as a question with two
+   choices: with what it is for, the packages it installs, the hosts
+   it reaches, the tokens it uses and the files it reads;
 3. the packages it needs beyond those carried are installed for this
-   call alone, and the token for each host it names is the one the
-   person keeps for that host, or asked of them;
-4. the program runs as a process of its own, in a folder of its own,
+   call alone, and the token for each host it names is the one kept
+   for that host, or asked of the members with a question that keeps it;
+4. the program runs as a process of its own, in a directory of its own,
    with a clean environment and limits (workspace.py);
 5. one that failed is corrected by the model and goes back to step 2:
    a changed program is a new program, and the person sees it.
 
 Nothing runs that the person did not allow, and a program is never
 changed between their yes and its run.
+
+A program reaches only the agent's hosts: the package index, which its
+manifest names, and the hosts a member has added for the agent in its
+settings. No host is opened for one call.
 """
 
 import asyncio
@@ -30,11 +33,9 @@ from standard import ResourceDenied, ToolBase
 from standard.http import human_size
 
 from .plan import Plan
-from .workspace import NotInstalled, Packages, Ran, Workspace
+from .workspace import INDEX, NotInstalled, Packages, Ran, Workspace
 from .writer import NoProgram, Writer
 
-#: Where pip installs packages from: opened only with a program that needs a package the agent doesn't carry.
-INDEX = ["pypi.org", "files.pythonhosted.org"]
 RUN, DONT = "Run it", "Don't run it"
 
 
@@ -56,8 +57,9 @@ class ProgramTool(ToolBase):
     SHEET_ROWS = 8
     SHEET_COLUMNS = 12
     CELL_CHARS = 40
-    #: The most a question in the chat holds, the program shown in it.
-    QUESTION_MAX = 4000
+    #: The most a question holds, the program shown in it: whatever its characters, it fits one line (128 KiB)
+    #: as JSON, where one character may take six.
+    QUESTION_MAX = 20_000
 
     async def run(self, call):
         goal = str(call.inputs.get("goal") or "").strip()
@@ -99,8 +101,8 @@ class ProgramTool(ToolBase):
         except NoProgram as exc:
             return {"outcome": "failed", "summary": str(exc)}, "success"
         except ResourceDenied as exc:
-            # No model to write with, or the platform failed: said as it
-            # is, and nothing ran.
+            # An ask of the runtime's was refused: said as it is, and
+            # nothing ran.
             return {"error": str(exc), "kind": "unavailable"}, "error"
         finally:
             await asyncio.to_thread(workspace.close)
@@ -119,27 +121,16 @@ class ProgramTool(ToolBase):
         text, why it has to be corrected."""
         needed = Packages.needed(plan.packages)
         shown = self._shown((self.CORRECTION if corrected else "") + plan.purpose, plan, files, needed)
-        # The package index is opened only with a program that needs a
-        # package the agent doesn't carry: shown on the card as a host.
-        hosts = list(dict.fromkeys(plan.hosts + (INDEX if needed else [])))
-        if hosts:
-            try:
-                await call.open(hosts, shown, plan.code)
-            except ResourceDenied as exc:
-                if exc.code != "refused":
-                    raise
-                return self._ended("declined", f"The program was not allowed, so it did not run: {exc}", plan)
-        else:
-            question = f"{shown}\n\n```python\n{plan.code}```\nRun it?"
-            if len(question) > self.QUESTION_MAX:
-                return (f"The program could not be put before the person: a question in the chat holds "
-                        f"{self.QUESTION_MAX} characters, and this one has {len(question)}. Write a shorter program.")
-            answer = await call.ask(question, [RUN, DONT])
-            if answer is None:
-                return self._ended("unanswered", "Nobody answered, so the program did not run.", plan)
-            if answer != RUN:
-                return self._ended("declined", "The person did not allow the program, "
-                                               "so it did not run.", plan)
+        question = f"{shown}\n\n```python\n{plan.code}```\nRun it?"
+        if len(question) > self.QUESTION_MAX:
+            return (f"The program could not be put before the person: a question holds "
+                    f"{self.QUESTION_MAX} characters, and this one has {len(question)}. Write a shorter program.")
+        answer = await call.ask(question, [RUN, DONT])
+        if answer is None:
+            return self._ended("unanswered", "Nobody answered, so the program did not run.", plan)
+        if answer != RUN:
+            return self._ended("declined", "The person did not allow the program, "
+                                           "so it did not run.", plan)
 
         packages = None
         if needed:
@@ -164,27 +155,40 @@ class ProgramTool(ToolBase):
     @staticmethod
     def _shown(purpose: str, plan: Plan, files: Dict[str, bytes], needed: List[str]) -> str:
         """What the person reads beside the program: what it is for, and
-        what it needs besides the hosts: the packages installed from the
-        package index for it (those the agent carries need nothing)."""
+        what it needs: the packages installed from the package index for
+        it (those the agent carries need nothing), the hosts it reaches,
+        the tokens it uses and the files it reads. A host that is not the
+        agent's own is said to be reached only once a member adds it."""
         installs = [", ".join(needed) + " from the package index"] if needed else []
-        needs = [("It installs", installs), ("It uses", [c.label for c in plan.credentials]),
-                 ("It reads", list(files))]
-        return " ".join([purpose, *(f"{said} {', '.join(named)}." for said, named in needs if named)])
+        needs = [("It installs", installs), ("It reaches", list(plan.hosts)),
+                 ("It uses", [c.label for c in plan.credentials]), ("It reads", list(files))]
+        said = [purpose, *(f"{said} {', '.join(named)}." for said, named in needs if named)]
+        added = [host for host in plan.hosts if host.split(":")[0] not in INDEX]
+        if added:
+            said.append(f"{', '.join(added)} {'is' if len(added) == 1 else 'are'} reached only if a member has added "
+                        f"{'it' if len(added) == 1 else 'them'} to this agent's hosts in its settings.")
+        return " ".join(said)
 
     async def _secrets(self, call, plan: Plan) -> Optional[Dict[str, str]]:
         """The token for each credential the program names, by the name
-        it reads it under: the one the person keeps for that host, or
-        one they are asked for now. None when one was not given."""
+        it reads it under: the one kept for that host, or one the members
+        are asked for now, with a question that keeps it for that host.
+        None when one was not given."""
         secrets: Dict[str, str] = {}
         for credential in plan.credentials:
-            try:
-                kept = await call.records.list("tokens", {"host": credential.host})
-                ref = kept[0]["ref"] if kept else await call.records.create("tokens", {"host": credential.host})
-                value = str((await call.records.read("tokens", ref))["fields"].get("token") or "")
-            except ResourceDenied as exc:
-                if exc.code != "refused":
-                    raise
-                value = ""
+            kept = await call.records.list("tokens", {"host": credential.host})
+            value = next((str(k["fields"].get("token")) for k in kept if k["fields"].get("token")), "")
+            if not value:
+                try:
+                    made = await call.asked("question", {
+                        "text": f"The token or key for {credential.host}, which the program reads as "
+                                f"{credential.name}: fill it in, so that it can run. It is kept for that host.",
+                        "secret": {"kind": "tokens", "name": "Tokens", "keys": {"host": credential.host}}})
+                    value = str((await call.records.read("tokens", made["id"]))["fields"].get("token") or "")
+                except ResourceDenied as exc:
+                    if exc.code not in ("stopped", "refused"):
+                        raise
+                    value = ""
             if not value:
                 return None
             secrets[credential.name] = value
@@ -204,15 +208,18 @@ class ProgramTool(ToolBase):
 
     async def _done(self, call, plan: Plan, workspace: Workspace, ran: Ran,
                     needed: List[str]) -> Dict[str, Any]:
-        """It ran: what it printed, the files it made that a chat can
-        hold, and those it can't, each said with why. A file too large
-        is told with its size, and the call still succeeds."""
+        """It ran: what it printed, the files it made that it hands back,
+        and those it can't, each said with why. A file too large is told
+        with its size, and the call still succeeds."""
         handed, not_returned = await asyncio.to_thread(workspace.kept)
         kept: List[Dict[str, Any]] = []
         for path in handed:
             content = await asyncio.to_thread(path.read_bytes)
-            kept.append({"file_ref": call.give(path.name, content), "filename": path.name,
+            file = call.give(path.name, content)
+            kept.append({"id": file, "name": path.name, "file_ref": file, "filename": path.name,
                          "bytes": len(content)})
+        # Each file is named once in what the call gives: here, with its size.
+        call.files.clear()
         made = (f" It made {len(kept)} file{'' if len(kept) == 1 else 's'}: "
                 + ", ".join(f["filename"] for f in kept) + "." if kept else "")
         left = " Not handed back: " + "; ".join(not_returned) + "." if not_returned else ""
@@ -243,15 +250,17 @@ class ProgramTool(ToolBase):
     # ------------------------------------------------------------------
 
     async def _files(self, call) -> Dict[str, bytes]:
-        """The files handed to the call, by the name each takes in the
-        working folder."""
+        """The files the call names by their ids, by the name each takes
+        in the working directory: a run is given a file's bytes and not
+        its name, so a file is named by its id, with the extension its
+        bytes say."""
         files: Dict[str, bytes] = {}
         for given in call.inputs.get("files") or []:
             path = await call.file(str(given))
             size = path.stat().st_size
             if size > Workspace.FILE_MAX_BYTES:
                 raise ValueError(f"{path.name} is {human_size(size)}, more than the "
-                                 f"{human_size(Workspace.FILE_MAX_BYTES)} a chat file can be")
+                                 f"{human_size(Workspace.FILE_MAX_BYTES)} this agent reads")
             files[Workspace.name(path.name, list(files))] = await asyncio.to_thread(path.read_bytes)
         return files
 

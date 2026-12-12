@@ -1,4 +1,4 @@
-"""The Google Calendar agent (see manifest.yaml): Google Calendar and Google Tasks of one or several Google accounts,
+"""The Google Calendar agent (see manifest.json): Google Calendar and Google Tasks of one or several Google accounts,
 as Google's own app pairs them.
 
 Every Google call takes its access token from the connected account named by ``account``. Finding a time is
@@ -13,7 +13,7 @@ from .tools import AccountTool, CalendarsTool, EventsTool, ListsTool, TasksTool,
 
 class GoogleCalendarAgent(AgentBase):
     def __init__(self):
-        #: Each calendar's zone, by (account, calendar id): read from Google once per chat.
+        #: Each calendar's zone, by (account, calendar id): read from Google once per run.
         self.zones: dict[tuple[str, str], str] = {}
         super().__init__()
 

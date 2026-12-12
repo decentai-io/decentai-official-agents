@@ -1,4 +1,4 @@
-"""Reading a receipt or policy file — as text, or as pictures the chat's model reads — and the small deterministic
+"""Reading a receipt or policy file — as text, or as pictures the session's model reads — and the small deterministic
 checks the model's answers are held to: money in either decimal convention, dates, currencies, merchants."""
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ PICTURE_SIDE = 2000
 
 
 class TooLarge(Exception):
-    """A file over what a chat file may be, refused before it is read."""
+    """A file over what this agent reads at once, refused before it is read."""
 
 
 class Loaded:
@@ -77,13 +77,13 @@ class Loaded:
         return "\n".join(self.pages).strip()
 
 
-async def load(call, resource_id: str, file_ref: str, pictures_most: int = 4) -> Loaded:
-    """A file handed to the call, or one of the resource's, by its ref; its size checked before it is read, and its
-    parsing done off the agent's loop."""
-    path = await call.file(file_ref, resource_id)
+async def load(call, file_ref: str, pictures_most: int = 4) -> Loaded:
+    """A file by its id; its size checked before it is read, and its parsing done off the agent's loop. A run is given
+    a file's bytes and not its name: it is named by its id, with the extension its bytes say."""
+    path = await call.file(file_ref)
     size = path.stat().st_size
     if size > FILE_MOST:
-        raise TooLarge(f"{path.name} is {human_size(size)}; a file here is at most {human_size(FILE_MOST)}. "
+        raise TooLarge(f"{path.name} is {human_size(size)}; this agent reads a file of at most {human_size(FILE_MOST)}. "
                        f"Send a smaller copy (a photo at a lower resolution, or the receipt's own PDF).")
     raw = await asyncio.to_thread(path.read_bytes)
     return await asyncio.to_thread(_loaded, file_ref, path.name, raw, pictures_most)
@@ -448,11 +448,11 @@ def shown(row: Dict[str, Any]) -> Dict[str, Any]:
             if k not in ("not_duplicate_of", "added", "read_status")}
 
 
-async def read_all(call, resource: str, refs: List[str]) -> List[Dict[str, Any]]:
+async def read_all(call, kind: str, refs: List[str]) -> List[Dict[str, Any]]:
     """Each record read whole, in the order given, a few at a time."""
     found: List[Dict[str, Any]] = []
     for start in range(0, len(refs), 10):
-        found += await asyncio.gather(*(call.records.read(resource, ref) for ref in refs[start:start + 10]))
+        found += await asyncio.gather(*(call.records.read(kind, ref) for ref in refs[start:start + 10]))
     return found
 
 

@@ -73,9 +73,7 @@ class TestThePackage:
             "comments_add": 3, "sync_watch": 1, "sync_completed": 1, "watches_list": 0, "watches_close": 1}
         functions = agents["todoist"].manifest["functions"]
         assert all("account" in f["inputs"]["properties"] for f in functions)
-        assert [f["id"] for f in functions if f.get("schedulable")] == ["sync_completed"]
-        completed = agents["todoist"].function("sync_completed")
-        assert completed["schedulable"] is True and "model" not in completed["calls"]
+        assert [f["id"] for f in functions if "Safe to run on a schedule" in f["description"]] == ["sync_completed"]
 
     def test_the_secret_signs_in_with_commas_between_scopes(self, agents):
         secret = resource(agents["todoist"].manifest, "secrets", "todoist")
@@ -122,9 +120,9 @@ class TestReading:
         assert {r["task_id"] for r in result["tasks"]} == {todoist.chairs, todoist.quote}
         refused, status = invoke(agents, ex, "tasks_list",
                                  {"query": "today", "project": "Suppliers"})
-        assert status == "error" and refused["kind"] == "invalid"
+        assert status == "error" and "not both" in refused["error"]
         bad, status = invoke(agents, ex, "tasks_list", {"query": "whenever-ish"})
-        assert status == "error" and bad["kind"] == "invalid" and "query" in bad["error"]
+        assert status == "error" and "Invalid argument value" in bad["error"] and "query" in bad["error"]
 
     def test_a_long_list_is_paged_by_cursor(self, agents, todoist):
         ex, _ = executor(todoist)
@@ -137,7 +135,7 @@ class TestReading:
     def test_an_unknown_project_is_refused_with_the_real_names(self, agents, todoist):
         ex, _ = executor(todoist)
         result, status = invoke(agents, ex, "tasks_list", {"project": "Warehouse"})
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "has no project 'Warehouse'" in result["error"]
         assert known(result) == ["Inbox", "Office Move", "Suppliers"]
         assert "Office Move" in result["error"]
 
@@ -150,7 +148,7 @@ class TestReading:
         assert result["description"] == "Northlight quote Q-2041"
         assert result["comment_count"] == 1 and result["completed"] is False
         missing, status = invoke(agents, ex, "tasks_get", {"task_id": "6X9999"})
-        assert status == "error" and missing["kind"] == "not_found"
+        assert status == "error" and "Task not found" in missing["error"]
 
     def test_projects_sections_and_labels(self, agents, todoist):
         ex, _ = executor(todoist)
@@ -169,7 +167,7 @@ class TestWriting:
         ex, _ = executor(todoist)
         result, status = invoke(agents, ex, "tasks_create",
                                 {"content": "Book movers", "project": "Warehouse"})
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "has no project 'Warehouse'" in result["error"]
         assert known(result) == ["Inbox", "Office Move", "Suppliers"]
         result, status = invoke(agents, ex, "tasks_create",
                                 {"content": "Book movers", "labels": ["urgent"]})
@@ -252,7 +250,7 @@ class TestWriting:
         assert made["parent_id"] == todoist.move and made["name"] == "Reception"
         refused, status = invoke(agents, ex, "projects_create",
                                  {"name": "Reception", "parent": "Warehouse"})
-        assert status == "error" and refused["kind"] == "invalid"
+        assert status == "error" and "has no project 'Warehouse'" in refused["error"]
 
 
 class TestWatchingCompletions:
@@ -328,7 +326,7 @@ class TestWatchingCompletions:
     def test_a_bad_since_is_refused_and_records_nothing(self, agents, todoist):
         ex, provider = executor(todoist)
         result, status = invoke(agents, ex, "sync_watch", {"since": "last week"})
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "since must be an ISO 8601" in result["error"]
         assert provider.data == {}
 
 
@@ -336,13 +334,13 @@ class TestTheConnection:
     def test_an_expired_token_says_reconnect_and_writes_nothing(self, agents, todoist):
         ex, provider = executor(todoist, access_token="revoked")
         result, status = invoke(agents, ex, "tasks_list", {})
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnect" in result["error"]
         assert "reconnect" in result["error"]
         result, status = invoke(agents, ex, "tasks_create",
                                 {"content": "Book movers", "project": "Office Move"})
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnect" in result["error"]
         result, status = invoke(agents, ex, "sync_watch", {})
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnect" in result["error"]
         assert provider.data == {}
         assert todoist.writes == []
 
@@ -388,7 +386,8 @@ class TestMovingAndSubTasks:
                        {"task_id": todoist.keys, "project": "Suppliers", "parent_id": todoist.chairs},
                        {"task_id": todoist.keys, "parent_id": todoist.keys}):
             refused, status = invoke(agents, ex, "tasks_move", inputs)
-            assert status == "error" and refused["kind"] == "invalid", inputs
+            words = refused["error"]
+            assert status == "error" and ("exactly one of" in words or "its own parent" in words), inputs
         refused, status = invoke(agents, ex, "tasks_move", {"task_id": todoist.keys, "project": "Warehouse"})
         assert status == "error" and known(refused) == ["Inbox", "Office Move", "Suppliers"]
         assert todoist.writes == []
@@ -413,9 +412,9 @@ class TestMovingAndSubTasks:
         assert parent["subtasks"] == [{"task_id": made["task_id"], "content": "Book the delivery"}]
         refused, status = invoke(agents, ex, "tasks_create",
                                  {"content": "x", "parent_id": todoist.chairs, "project": "Suppliers"})
-        assert status == "error" and refused["kind"] == "invalid"
+        assert status == "error" and "A sub-task goes where its parent is" in refused["error"]
         missing, status = invoke(agents, ex, "tasks_list", {"parent_id": "6X9999"})
-        assert status == "error" and missing["kind"] == "not_found"
+        assert status == "error" and "Task not found" in missing["error"]
 
     def test_arabic_survives_the_round_trip(self, agents, todoist):
         ex, _ = executor(todoist)
@@ -510,7 +509,7 @@ class TestWatchesThatLastAndFail:
         again, _ = invoke(agents, ex, "watches_close", {"watch_ref": watch["watch_ref"]})
         assert again["already"] is True
         missing, status = invoke(agents, ex, "watches_close", {"watch_ref": "data_404"})
-        assert status == "error" and missing["kind"] == "not_found"
+        assert status == "error" and "There is no watch data_404" in missing["error"]
 
     def test_a_watch_from_1_0_0_still_counts(self, agents, todoist):
         ex, provider = executor(todoist)
@@ -553,4 +552,4 @@ class TestABusyTodoist:
         assert status == "success" and [p["kind"] for p in news["problems"]] == ["rate"]
         todoist.rate_limit = 50
         listed, status = invoke(agents, ex, "tasks_list", {})
-        assert status == "error" and listed["kind"] == "rate"
+        assert status == "error" and "Todoist is busy" in listed["error"]

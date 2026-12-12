@@ -1,640 +1,329 @@
-<!-- The agent standard, published with the agents so anyone can write one. The platform it describes is DecentAI, by DECENT INTELLIGENCE ARTIFICIAL SERVICES. -->
+<!-- The agent standard, published with the agents so anyone can write one. The engine it describes is DecentAI, by DECENT INTELLIGENCE ARTIFICIAL SERVICES. -->
 
 # Agents
 
-## 1. One process per chat that is active
+An **agent** is a program. A **sandbox** runs it, apart from everything else. Its **runtime** asks for each run, talks
+with it, and decides what it may do. This is everything an agent needs to know of them: what a run is given, the
+lines it reads and writes, what it may ask for, its manifest, and how it is published.
 
-An agent's program runs as one process for each chat using it.
+## 1. A run
 
-- It starts at the chat's first call to the agent.
-- It serves every call of that chat, together when they overlap.
-- It ends when the chat stops using it, or when the agent is updated or taken off the chat. The next call starts a
-  fresh one, of the version the chat now uses.
-- It is never shared between chats. A login handed to a call, or a page left open, stays in that chat's process.
+A running copy of an agent is a **run**.
 
-200 people each in a chat using the agent means 200 processes. When they stop, there are none.
+- **A session has at most one run of an agent.** It is started by the session's first call to the agent, and serves
+  every call of that session, together when they overlap. Two sessions that use the same agent have a run each.
+- **A run holds nothing that must last.** When it ends, every process it started is ended and everything it wrote is
+  erased. What an agent keeps, it keeps in its [records](#5-records).
+- **It ends** when its session is done or deleted, when the agent is removed or updated (once no call is open), when
+  the model or a member ends it, when it exits, or when it is idle.
+- **An idle run is ended after 10 minutes** (the operator may set another time). A run isn't idle while a call is open
+  in it, while an ask of its own is open, or while a time it asked its runtime to [wait](#4-what-a-run-may-ask-for)
+  isn't over.
 
-**Why:** a chat is one audience, so what a call was handed must not reach another chat. The cost is paid only
-while a chat is active.
+## 2. What a run is given
 
-## 2. The runtime ends an idle process
+| Path | Is |
+|---|---|
+| `/app` | its package's `app/`, unpacked, read-only |
+| `/home` | its own directory, writable, erased when the run ends. It is `HOME`, and its working directory. |
+| `/tmp` | for temporary files, erased when the run ends |
+| the base | the programs and libraries of the base it runs on, read-only |
 
-The runtime ends a process once it has had no call in flight for 12 minutes, looking every 30 seconds. It never ends
-one while a call is in flight, since a function may run long.
+- **The base `python-3.14`** holds Python 3.14 with its standard library, a POSIX shell and its core tools. Anything
+  else an agent needs, it carries in `app/`.
+- **Its environment:** `HOME`, `FILES_URL` (the [file proxy](#6-files), `http://127.0.0.1:8005`), and, with a way to
+  the network, `HTTP_PROXY` and `HTTPS_PROXY` (`http://127.0.0.1:8006`). `NO_PROXY` keeps the file proxy off the
+  network proxy. Nothing else: what a run needs to vary, it is given in its calls.
+- **Its limits:** the memory, CPU and processes its [manifest](#7-the-manifest) asks for. Past its memory, it is
+  ended.
+- **It never sees** the host, another run, or its own manifest.
 
-The sandbox ends a process only for its own reasons, and says which
-(sandbox).
+## 3. The lines
 
-| Variable | Is | Default |
+A run talks with its runtime in lines: one JSON object each, in UTF-8, ending at a newline, at most 128 KiB. Standard
+input carries the runtime's lines, standard output the run's. Flush after each line. A line that isn't UTF-8, or is
+longer, ends the run. Standard error is for the run's own logs: it goes to the runtime as it is written, and never
+ends a run.
+
+**A call** is one asking of one function:
+
+```
+in   {"call": 7, "function": "forecast", "inputs": {"city": "Doha"}}
+out  {"call": 7, "outputs": {"summary": "Sunny, 31°C"}}
+out  {"call": 7, "error": "No such city."}                         a function that failed
+in   {"call": 7, "stop": true}                                     its time ran out, or it was stopped
+```
+
+- **A call's number** counts up from 1 in a run. Several calls may be open at once; a run answers them in any order,
+  each once.
+- **The inputs fit the function's `inputs`** before the call is written. What it gives is checked against its
+  `outputs`: one that doesn't fit makes the call a failure.
+- **A call has its function's `timeout_seconds`** (60 unless said). Past it, the call is told to stop. A run answers
+  a stopped call at once; 5 seconds after a stop with no answer, the run is ended, with every call open in it. The
+  time doesn't run while a question of the run waits for a member.
+- **An answer is one line.** A function that has more to give hands it over as a [file](#6-files), and gives a
+  little: how many, and the file's id.
+
+**An ask** is what a run asks its runtime for, at any time while it lives, with a call open or with none:
+
+```
+out  {"ask": 1, "for": "records:read", "data": {"kind": "note", "id": "r-5c1e"}}
+in   {"ask": 1, "data": {"id": "r-5c1e", "keys": {…}, "values": {…}, "fields": […]}}
+in   {"ask": 1, "error": "not found", "detail": "No such record."}  an ask that can't be done
+out  {"ask": 3, "stop": true}                                       a question taken back
+```
+
+- **A run picks each ask's number.** No two open asks have the same. When a run ends, its open asks end with it.
+- **While its session is stopped**, an ask is answered with an `error` that says so.
+
+**What a member does on the run's screen** arrives as one line, which answers nothing:
+`{"input": [{"type": "pointer", "action": "down", "x": 640, "y": 212, "button": "left"}, …]}`.
+
+## 4. What a run may ask for
+
+| `for` | `data` | Answered |
 |---|---|---|
-| `AI_RUNTIME_AGENT_PROCESS_IDLE_MINUTES` | how long an agent's process may go without a call before the runtime ends it | `12` |
+| `model` | `text`, and `files`: ids of pictures | `text`: the session's model's whole text. It is given no tools, and nothing of any session. |
+| `tell` | `text`, `files` (at least one) | nothing. Kept in the session, as the agent's. |
+| `question` | `text`, `fields` (1 to 50), and `secret` where the answer makes one | the answer: each field's `id`, and what was given |
+| `progress` | `text`: one line, or none to take it away | nothing. It passes, and isn't kept. |
+| `screen` | `file`: a JPEG or PNG of at most 1 MiB, `width`, `height` (1 to 4,096); with no `file`, the screen closes | nothing, once the picture was passed on. Send the next after that answer. |
+| `records:list` | `kind`, `keys` to match, `after` | `records`: each one's `id` and `keys`, and `more` |
+| `records:read` | `kind`, `id` | the record: `id`, `keys`, `values`, `fields` |
+| `records:create` | `kind`, `keys`, `values` | the new record's `id` |
+| `records:change` | `kind`, `id`, `keys`, `values` (each given replaces the old one whole) | nothing |
+| `records:delete` | `kind`, `id` | nothing |
+| `wait` | `seconds` | how long the runtime will wait for the run: at most 60 minutes unless the operator set another |
 
-## 3. Two protocols, and the sandbox relays
+- **A question's fields** are written as a record's [fields](#5-records), with the types `string`, `select`,
+  `select_many`, `file` (answered with the file's id) and `secret` (a code used once: it goes to the run alone, and
+  is kept nowhere). A question waits for a member as long as the operator allows, 24 hours unless set; then the run
+  is ended. Asked again with the same number while it waits, a question is changed.
+- **A question that makes a secret** (`"secret": {"kind", "name", "keys"}`): the member's answer is kept as a secret
+  of that kind, which the member owns, and the run is answered its `id`. Where the kind declares its fields, the
+  question has those; where it declares none, the run gives them. A run never makes or writes a secret otherwise.
+- **A run makes no approval request.** A step that needs a member's yes is a question, or a function of its own with a
+  higher [level](#levels).
+- **What a member does on a screen:** `pointer` (`move`, `down`, `up`, `wheel`; `x`, `y` in pixels of the picture;
+  `button`; `delta_x`, `delta_y`), `key` (`down`, `up`; `key` as the W3C UI Events standard names it; `modifiers`),
+  `text` (typed or pasted, whole), and `size` (the size a member watches at). A run sends a new picture when its
+  screen changed, and at once after what a member did.
 
-The runtime talks to the sandbox, never to the program.
+## 5. Records
 
-| Between | Speaks | Carries |
-|---|---|---|
-| program ↔ sandbox | messages: JSON lines on standard input and output | the messages of [4](#4-the-messages), both ways |
-| sandbox ↔ runtime | whole messages, over the network | the same messages; processes started and ended |
+A record is something kept in a space on the agent's behalf: a **secret** (what it signs in with) or **data** (what
+it keeps, as fields). A record holds `keys`, kept as they are and searched by, and `values`, kept encrypted and never
+searched. A run works on the records of its own agent's kinds that are shared with its session's space, and on no
+others.
 
-- The sandbox reads the program's lines. A broken line ends the process there, so the runtime never parses a
-  program's bytes.
-- The sandbox relays whole messages and reads nothing in them but their `files`
-  (sandbox). The
-  runtime checks that a message names a call it sent to that process.
-- The sandbox knows programs and processes, never agents or chats (sandbox).
+- **A connected account** is a secret whose kind has `oauth`: a member connects it at the provider, and the tokens are
+  kept and refreshed for the agent. Read, it gives `account` and `app` in its keys, `expires_at`, and a fresh
+  `access_token` in its values; never the refresh token.
+- **A record keeps the fields it was made with.** A run can tell a record made by an older version of the agent.
+- **A long list comes in parts:** ask again with `after`, the `id` of the last record given.
 
-## 4. The messages
+## 6. Files
 
-The runtime and an agent's program speak in the sandbox's messages (sandbox).
-Each message's `body` is a `type` and its `data`:
-
-```
-{"_id": "c1", "body": {"type": "call", "data": {"function": "report", "inputs": {}}}}
-```
-
-| `type` | From | `data` |
-|---|---|---|
-| `ready` | program | `agent`, `version`, `functions` |
-| `call` | either | `function`, `inputs`; from the program also `within`, the call it belongs to |
-| `result` | either | `call`, `output` |
-| `error` | either | `call`, `code`, `message`: that call failed. With no `call`, the program itself failed |
-| `cancel` | either | `call` |
-| `note` | either | `call`, and one of: `progress`, a line of what it's doing; `screen`, a picture of what it drives; `inspector`, what it shows of its own working beside that picture; `input`, what the human did on that screen |
-| `log` | the sandbox, or the program | `line` |
-
-```
-runtime → {"_id":"c1","body":{"type":"call","data":{"function":"report","inputs":{}}}}
-program → {"_id":"p1","body":{"type":"call","data":{"within":"c1","function":"chat","inputs":{"table":{…}}}}}
-runtime → {"_id":"r1","body":{"type":"result","data":{"call":"p1","output":{"answer":null}}}}
-program → {"_id":"p2","body":{"type":"result","data":{"call":"c1","output":{"held":true,…}}}}
-```
-
-- **A call's `_id` is the call's id.** `result`, `error`, `cancel` and `note` name it in `data.call`. Each side
-  makes its own `_id`s, unique.
-- **A new type** is a change in the runtime's code and the agent's code, and nowhere else.
-- **`function`** is the function's name as the manifest names it. The program never learns its chat's id: a
-  process is one chat already.
-- **The runtime checks `ready`** against the manifest it approved: the same agent, version and functions. A
-  program that differs, or says nothing within 60 seconds, is ended.
-- **Calls overlap.** A program takes any number at once, answers them in any order, and keeps reading while they
-  run.
-- **A call from the program** is allowed or refused by what the function of its `within` call declared.
-- **A cancelled call** still ends with its `result` or `error`. One that hasn't within 5 seconds has its process
-  ended, with every other call in flight on it.
-- **A process that ends** fails its calls in flight, with the sandbox's reason.
-- **An `error` with no `call`** fails every call in flight on the process with its words, and ends the process.
-- **A call that outlives its `timeout_seconds`** is cancelled, and fails.
-- **The runtime checks** that every message naming a call names one in flight on that process, and ignores one
-  that doesn't.
-
-| Variable | Is | Default |
-|---|---|---|
-| `AI_RUNTIME_AGENT_READY_SECONDS` | how long a new process has to say `ready` | `60` |
-| `AI_RUNTIME_AGENT_CANCEL_SECONDS` | how long a cancelled call has to end before its process is ended | `5` |
-
-## 5. The manifest
-
-A manifest is an agent's contract, written by its publisher. The platform checks it before anything runs, and
-holds the program to it at every call. A key it doesn't know is refused.
-
-```yaml
-schema: 3
-agent:          # who it is
-functions:      # what it does
-authorization:  # what a deployment's policy can narrow
-resources:      # what it keeps for people: secrets, data, files
-network:        # where it connects
-```
-
-`schema` is `3`; `agent` and `functions` are required, the rest optional. An id, here and below (an agent's, a
-function's, a resource's, a field's, a scope's input), is a lowercase letter, then up to 39 lowercase letters, digits
-or `_`.
-
-**`agent`:** `id` (permanent: a new id is a new agent), `name` (at most 200 characters), `version` (`1.2.3`, with a
-`-` or `+` suffix if wanted), `description`; and optionally `instructions` (what the model reads; at most 4,000
-characters, as a description), `examples` (at most 6, each `{title, prompt}`: a title of at most 80 characters, a
-prompt of at most 500), `tags` (at most 10, each at most 40 characters).
-
-**`functions`:** a flat list, 1 to 100.
-
-| Key | Is |
-|---|---|
-| `id` | unique in the agent; what a `call` names in `function` |
-| `name`, `description` | for people, and for the model to decide when to call it |
-| `level` | 0 reads, 1 changes, 2 wider changes, 3 acts outside the platform. Above a chat's trust, a person approves first |
-| `timeout_seconds` | optional: default 60, at most 3600. The clock stops while a person decides |
-| `inputs`, `outputs` | JSON Schema, each checked to be one; `outputs` optional |
-| `calls` | optional: what the function may call on the runtime, at most 50 ([6](#6-what-a-program-may-call)) |
-| `authorization` | optional: which of its inputs carries each scope the agent declares |
-| `schedulable` | optional: `true`, a schedule may run it with nobody present |
-
-`id`, `name`, `description`, `level` and `inputs` are required.
-
-**`authorization`:** the scopes a deployment's policy can narrow: a notebook, a project, a mailbox. Each has a
-`description`, and may have a `normalization` (`lowercase` or `uppercase`) so that `Work` and `work` are one value.
-A function that works along a scope names, in `from_input`, the input carrying it: a declared scope, and one of the
-function's `inputs` properties. At each call the platform checks that input's value against the policy before the
-program is called: a policy narrowed to some values of a scope applies only when the call's value is one of them, so a
-call that leaves the input empty matches none of them. A binding may say `required: false`; nothing acts on it yet.
-
-```yaml
-authorization:
-  scopes:
-    notebook: {description: "Notebook name, such as personal or work.", normalization: lowercase}
-functions:
-  - id: save
-    authorization:
-      notebook: {from_input: notebook}
-```
-
-Connection Check:
-
-```yaml
-schema: 3
-agent:
-  id: connection_check
-  name: Connection Check
-  version: "0.2.0"
-  description: See what an agent can reach from where it runs.
-  instructions: Use this agent when the person wants to see whether agents are held to the hosts they declared.
-  examples:
-    - {title: Check this install, prompt: "Run the connection check and tell me what was reached and what was refused."}
-network:
-  hosts: [example.com]
-functions:
-  - id: report
-    name: Run the check
-    description: The whole check, row by row.
-    level: 0
-    timeout_seconds: 90
-    calls: [chat]
-    inputs: {type: object, properties: {}, additionalProperties: false}
-    outputs: {…}
-  - id: reach
-    …
-```
-
-## 6. What a program may call
-
-The runtime offers a program these functions. A program calls them as it calls anything
-([4](#4-the-messages)), within one of its own calls.
-
-| Function | Inputs | Output | Level |
-|---|---|---|---|
-| `record.list` | `resource`, `filters`, `after`, `limit` | a page of the records, without secret values or file bytes | 0 |
-| `record.read` | `resource`, `ref` | the record; its file written into the home and named in `files` | 0; 2 for a secret's |
-| `record.create` | `resource`, `fields`; for a file resource, the file in `files` | the new record's `ref` | 1 |
-| `record.update` | `resource`, `ref`, `fields` | the record's `ref` | 1 |
-| `record.delete` | `resource`, `ref` | `deleted` | 2 |
-| `model` | `messages`, `max_tokens`, `effort`; pictures in `files` | `text`, `stop` | 0 |
-| `chat` | `text`; a `table` or `chart`; `choices`; `expects`: `nothing`, `text`, `choice` or `file` | the answer, or `null` | 0 |
-| `network.open` | `hosts`, and why: the code and its purpose | the hosts, open for this call | 3: always asked, on a card of its own |
-
-**One gate for every call,** the model's to an agent and an agent's to the runtime:
-
-1. The function declares it in `calls`, naming the resource:
-   `calls: [model, chat, "record.read:logins", "record.create:logins"]`. Anything else is refused. A `record.*`
-   entry names a resource the manifest declares.
-2. The organization allows it, denies it, or asks, for any agent, function and resource: by who may use the agent,
-   kept with it for each group, and by its policies (api-server). A deny wins.
-3. A level above the chat's trust waits for a human's approval. An approval may be remembered for that agent,
-   function and record.
-
-- **A missing secret is asked for, not failed.** A `record.create` or `record.update` that leaves a secret field
-  empty puts the resource's declared form before the human, who fills it in. An account to connect asks them to
-  connect it. The call goes on once they have. Only a declared resource can ask: no agent makes a form of its
-  own.
-- **`chat` with `expects`** waits for the answer, and the function's clock stops meanwhile. Whoever started the
-  call, a schedule or a webhook too, the human is asked and told. Unanswered within the runtime's ask hours (24 by
-  default), the call fails, and the card stays open.
-- **`network.open`** shows the human the code, its purpose and the hosts, whatever the chat's trust. A yes opens
-  those hosts for that call; a no ends the call with `refused`.
-
-## 7. Resources
-
-What an agent keeps for a human is declared in its manifest, in the three kinds the data layer keeps:
-
-```yaml
-resources:
-  secrets: [...]   # what it signs in with
-  data: [...]      # records it keeps
-  files: [...]     # files it keeps
-```
-
-Each kind holds at most 50. Every resource has an `id`, unique across the three, and a `label` (at most 200
-characters); it may have a `description` and a `binding`: `{cardinality: one | many, required: true | false}`. A
-resource of `cardinality: one` lets a call leave `ref` out. Data may say what a human may do on it directly, with no
-agent in the loop (`user_access`: `create`, `update`); without it, only its agent writes it. Data declare their
-`fields`, and secrets may; at most 50:
-
-| Key | Is |
-|---|---|
-| `name`, `label` | the field's name, an id; and what people see |
-| `type` | `string`, `number`, `select`, `object`, `secret`; and for a secret, `form` |
-| `storage` | `keys`: plain, filtered on, single values only; `values` (the default): encrypted. A `secret`, `form` or `object` field is `values` |
-| `required`, `options` | whether it must be given; a `select`'s choices, at most 100, each at most 100 characters |
-
-A `string` or `secret` value is at most 20,000 characters.
-
-- **A secret** is typed, its fields filled in by a human, or connected: with `oauth`, the platform runs the
-  consent and refreshes the tokens. `oauth` names `provider`, `authorize_url` and `token_url` (both `https://`), and
-  may add `scopes`, `authorize_params`, `scope_param`, `scope_separator` (a space or `,`), `token_auth` (`body` or
-  `basic`), `token_format` (`form` or `json`), `token_path`, and `identity` (`{url, field, method, headers, source}`,
-  where the account's name is read).
-- **A file resource** may hold its files to `constraints`: `mime_types` (such as `application/pdf` or `image/*`),
-  `max_size_mb` (1 to 1024). Its `user_access` may be `create`.
-- **A `form` field** is for a sign-in that can't be known ahead: a site's. When the agent creates or updates the
-  record, it names what the site's form asks, each `text` or `secret`, and whether it is remembered. The human
-  fills them in.
-
-```yaml
-secrets:
-  - id: logins
-    label: Sign-ins
-    binding: {cardinality: many, required: false}
-    fields:
-      - {name: site, label: Site, type: string, storage: keys}
-      - {name: answers, label: What the site asks, type: form, storage: values}
-```
-
-**Every record lists its agents.** Beside its `owner`, the humans it belongs to, a record has `agents`: the
-agents that may use it, by default the one that made it. Only a human adds another agent, by hand. An agent
-never reaches a record it isn't listed on.
-
-Data also moves between agents in two other ways:
-
-- **Handed in a call.** The model passes a record to another agent's call, for that call only, visible in the
-  chat.
-- **Kept by one agent.** Data that several agents keep working on lives with one agent, and the others call it.
-
-## 8. The way out
-
-Each process's connections arrive at the runtime's way out from its sandbox, named by process
-(sandbox). The way out knows which agent and chat each process serves, and decides
-each connection:
-
-1. **The host must be allowed:** one the agent's manifest declares, or one `network.open` opened for a call in
-   flight, and not one the organization's policy blocks.
-2. **The address must be public.** The way out looks the name up itself and connects only to a public address:
-   never the platform's own network, this machine, or the cloud's metadata address.
-3. **It connects to the address it checked,** and passes the bytes through unread: a tunnel (HTTP `CONNECT`, or
-   SOCKS5's), or a plain web request (`http://`), forwarded.
-
-A refusal is answered at once: over HTTP, `403` with the reason in its first line, so the program can say why; over
-SOCKS5, its "not allowed" reply. A process has a way out only if its manifest declares a host or one of its functions
-calls `network.open`.
-
-**The manifest's `network`:** `hosts`, at most 50 entries, names lowercase.
-
-| `hosts` entry | Reaches |
-|---|---|
-| `example.com` | that host, on the web's ports (80 and 443) |
-| `*.example.com` | every host under that name, not `example.com` itself |
-| `example.com:993` | that host on that port only |
-| `{from_secret: mailbox.server}` | the host written in that `keys` field of that secret, once the agent has read the secret in the chat; on the web's ports, unless the value names one (`imap.example.com:993`). Only a host name or address counts, never a pattern, and only the person fills that field: an agent's `record.create` or `record.update` that writes it is refused |
-| `any` | any public address, on any port |
-| `[]` | nothing |
-
-- **Hosts opened by `network.open`** close when the call ends, and so do the connections they carried.
-- **The hosts each process reached** are kept with its chat, not with each call: for each host and port, the
-  connections allowed and refused and the bytes each way, never their content. The chat's person sees them when they
-  inspect it (runtime; api-server).
-
-| Variable | Is | Default |
-|---|---|---|
-| `AI_RUNTIME_PROXY_PORT` | where sandboxes bring processes' connections | `8005` |
-| `AI_RUNTIME_AGENT_CONNECTIONS_MAX` | how many connections one process may have open | `128` |
-
-## 9. The standard, field by field
-
-There is no SDK. An agent is a program, in any language, that reads and writes these messages, and this section is
-all it needs. Beside `_id`, `body` and `files`, a field ends the process; within `data`, a field not listed here is
-never acted on, and in `ready` makes it differ from the manifest.
-
-Every message (sandbox):
+Files travel by the file proxy, at `FILES_URL`, never in lines.
 
 ```
-{"_id": "…", "body": {"type": "…", "data": {…}}, "files": ["…"]}
+GET  /files/<id>             200: the file's bytes, with its Content-Length. 400: {"error", "detail"}.
+POST /files?name=<name>      the bytes as the body. 200: {"file": "<id>"}. 400: {"error", "detail"}.
 ```
 
-`_id` is 1 to 64 letters, digits, `-` or `_`, unique among its sender's messages. `files` is there only when the
-message carries files.
+- **A run reads a file by its id**, if the file is shared with its session's space. It is given the bytes, and not the
+  name or the type: an agent tells what a file is by its first bytes, or is told its name in the call's inputs.
+- **A file a run hands over is shared with its session's space.** Name it in what the call gives, by its id, so the
+  event that ends the call names it.
+- **A download that breaks off gives fewer bytes than its Content-Length.** Check the length.
+- **No file is a record.** A data record that points at a file holds the file's id.
 
-### The types
+## 7. The manifest
 
-**`ready`**, program → runtime, its first message:
-
-| Field | Is |
-|---|---|
-| `agent` | the manifest's `agent.id` |
-| `version` | the manifest's `agent.version` |
-| `functions` | every function id the program implements: exactly the manifest's |
-
-**`call`**, runtime → program:
-
-| Field | Is |
-|---|---|
-| `function` | a function id of the manifest |
-| `inputs` | an object, already checked against the function's `inputs` |
-
-**`call`**, program → runtime:
-
-| Field | Is |
-|---|---|
-| `within` | the `_id` of the runtime's call it is made for, still in flight |
-| `function` | one of the runtime's functions, below |
-| `inputs` | an object, as that function says |
-
-**`result`**, either way:
-
-| Field | Is |
-|---|---|
-| `call` | the call's `_id` |
-| `output` | an object. A program's is checked against the function's `outputs` |
-
-**`error`**, either way:
-
-| Field | Is |
-|---|---|
-| `call` | the call's `_id`; left out when the program itself failed |
-| `code` | from the runtime, one of: `refused` (not declared, denied by policy, or declined by the human), `not_found`, `invalid` (the inputs), `cancelled`, `failed` (the platform failed; trying again may help). From a program, any word, or none for `failed` |
-| `message` | what went wrong, in words, at most 1,000 characters |
-
-**`cancel`**, either way:
-
-| Field | Is |
-|---|---|
-| `call` | the `_id` of a call the other side is running. It still ends with its `result` or `error` |
-
-**`note`**, during a call, with `call` and exactly one other field:
-
-| Field | From | Is |
-|---|---|---|
-| `call` | either | the call's `_id` |
-| `progress` | program | a line of what it is doing, at most 1,000 characters |
-| `screen` | program | `{image, width, height, tabs}`: `image` a JPEG or PNG of what it drives, base64, at most 300 KB; `tabs` at most 20 of `{index, title, address, active}`. `null` closes the screen |
-| `inspector` | program | an object, at most 128 KiB as JSON, shown beside the screen and passing like it: the newest replaces the one before it of the same call, and nothing keeps it. Its fields are the agent's; the browser's are in its repository |
-| `input` | runtime | at most 64 events of the human on that screen, each one of: `{type: mouse, action: down \| up \| move \| wheel, x, y, button, delta_x, delta_y}`, `{type: key, action: down \| up, key, text, modifiers}`, `{type: control, action: take \| release \| close}`, `{type: navigate, url}`, `{type: tab, action: switch \| close \| new, index}`, `{type: say, text}` |
-
-**`log`**, program → runtime, or made by the sandbox from standard error:
-
-| Field | Is |
-|---|---|
-| `line` | at most 2,000 characters |
-
-### Files
-
-- **Into a call.** A file handed to a call is written into the program's home at `in/<ref>/<name>`, and stands in
-  `inputs` as that path; the message's `files` names it.
-- **Out of a call.** A file the program returns is written into its home, named in the message's `files`, and
-  stands in `output` as its path. The runtime keeps it as one of the chat's files, and puts its ref in place of the
-  path. A file is at most 8 MiB less 64 KiB; a larger one fails the call as `invalid`.
-- **To the runtime's functions,** the same: a file is a path in the home, named in the message's `files`.
-
-### The runtime's functions
-
-`record.list`
-
-| Input | Is |
-|---|---|
-| `resource` | a resource id of the manifest |
-| `filters` | optional: `{field: value}`, on `keys` fields only, each value a text, a number or `true`/`false` |
-| `after` | optional: the `next` of the page before |
-| `limit` | optional: 1 to 100; 100 by default |
-
-Output: `{"records": [...], "next": ref}`, oldest first. Each is `{ref, fields}` with its `keys` fields only; a
-file's is `{ref, name, type, size}`. `next` is `null` on the last page.
-
-`record.read`
-
-| Input | Is |
-|---|---|
-| `resource` | a resource id |
-| `ref` | the record's; left out for a resource bound to one record |
-
-Output: `{ref, fields}`, every field, secret values included; a connected account's, a fresh access token, never its
-refresh token. A file's is `{ref, name, type, size, path}`, its bytes written to `path` (`in/<ref>/<name>`) and named
-in `files`.
-
-`record.create`
-
-| Input | Is |
-|---|---|
-| `resource` | a resource id |
-| `fields` | for secrets and data: `{field: value}`. A secret field left out or `null` is asked of the human. A `form` field's value is `{name: {type: text \| secret, remember: true \| false, value}}`; each name without a `value` is asked of the human |
-
-For a file resource, the record is the first file the message's `files` names, kept under its name in the home;
-`fields` is not read.
-
-Output: `{ref}`; with `once`, `{question: value}`, the answers the human gave to a form's questions not remembered.
-
-`record.update`
-
-| Input | Is |
-|---|---|
-| `resource`, `ref` | the record |
-| `fields` | only those that change; a secret field set to `null` is asked of the human |
-
-Output: as `record.create`'s.
-
-`record.delete`
-
-| Input | Is |
-|---|---|
-| `resource`, `ref` | the record |
-
-Output: `{deleted: true}`.
-
-`model`
-
-| Input | Is |
-|---|---|
-| `messages` | `[{role: system \| user \| assistant, text}]`, at least one that isn't `system`. The `system` ones together are the instructions |
-| `max_tokens` | optional: the most the reply may be |
-| `effort` | optional: `low`, `medium` or `high`, how hard the model thinks on this call alone; any other value, or none, is the chat's own. The `system` text is sent as the part a provider caches |
-
-Pictures are the files the message's `files` names, shown with the last message: the first 16, each a PNG, JPEG,
-GIF or WebP by its name and its bytes, of at most 5 MiB.
-
-Output: `{text, stop}`; `stop` is `end`, `length` when `max_tokens` cut the reply, or `refusal` when the
-provider refused to answer (its content filter, say), with no text. The library's `call.model` returns the text
-as `Said`, a string with `stop`, `cut` and `refused`; and takes `effort`. `call.screen.inspect(state)` sends an
-`inspector` note.
-
-`chat`
-
-| Input | Is |
-|---|---|
-| `text` | optional: words, at most 4,000 characters |
-| `table` | optional: `{title, columns, rows}`; at most 24 columns and 500 rows |
-| `chart` | optional: `{title, type: bar \| line \| pie, labels, series: [{name, values}]}` |
-| `choices` | optional: at most 8, each at most 100 characters |
-| `expects` | `nothing` (the default), `text`, `choice` or `file` |
-
-Output: `{answer}`: the words, the choice, or for a file its path in the home (`in/<ref>/<name>`), named in `files`.
-`null` when the human declined, and always when it expects nothing. Unanswered within the runtime's ask hours, the
-call fails. A call may make at most 5 `chat` calls that expect nothing; a sixth is `refused`.
-
-`network.open`
-
-| Input | Is |
-|---|---|
-| `hosts` | each a name, `*.name`, or either with `:port`; at most 20, more are dropped |
-| `purpose` | what it is for, in words, at most 1,000 characters |
-| `code` | optional: `{language, text}`, the code that needs them |
-
-Output: `{hosts}`, lowercase, open until the call it was made within ends.
-
-### A whole exchange
-
-```
-program → {"_id":"p0","body":{"type":"ready","data":{"agent":"connection_check","version":"0.2.0","functions":["report","reach"]}}}
-runtime → {"_id":"r1","body":{"type":"call","data":{"function":"report","inputs":{}}}}
-program → {"_id":"p1","body":{"type":"note","data":{"call":"r1","progress":"Trying example.com"}}}
-program → {"_id":"p2","body":{"type":"call","data":{"within":"r1","function":"chat","inputs":{"table":{"title":"What this agent could reach","columns":["target","outcome"],"rows":[["example.com","reached"]]}}}}}
-runtime → {"_id":"r2","body":{"type":"result","data":{"call":"p2","output":{"answer":null}}}}
-program → {"_id":"p3","body":{"type":"result","data":{"call":"r1","output":{"held":true,"rows":[…]}}}}
-```
-
-## 10. Publishing
-
-A publisher offers agents through a catalog: one JSON document at an address they choose, and the files it names.
+`manifest.json`, at the top of the package, at most 1 MiB. Every field below; any other is refused.
 
 ```json
 {
-  "schema": 3,
-  "catalog": {"id": "acme_agents", "name": "Acme agents"},
+  "schema": "decentai-v1",
+  "sandbox_bases": ["python-3.14"],
+  "start_command": ["python3", "-I", "/app/start.py"],
+  "agent_id": "weather",
+  "agent_name": "Weather",
+  "agent_version": "1.0.0",
+  "agent_description": "Forecasts for any city.",
+  "network_hosts": ["api.weather.example"],
+  "memory_mib": 256, "cpu": 0.5, "pids": 64,
+  "functions": [{"id": "forecast", "name": "Forecast", "description": "…", "level": 0, "timeout_seconds": 30,
+                 "inputs": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+                 "outputs": {"type": "object", "properties": {"summary": {"type": "string"}}}}],
+  "records": {"secrets": […], "data": […]}
+}
+```
+
+| Field | Required | Is |
+|---|---|---|
+| `schema` | yes | `decentai-v1` |
+| `sandbox_bases` | yes | 1 to 16 bases it runs on, in the order it prefers |
+| `start_command` | yes | a program of the base (a name, such as `python3`) or an executable under `/app/`, and its arguments. Never read as shell. A path in an argument is absolute. |
+| `agent_id` | yes | an id: a lowercase letter, then up to 39 lowercase letters, digits or `_`. It never changes. |
+| `agent_name` | yes | 1 to 200 characters |
+| `agent_version` | yes | `1.2.3`, which may end with `-` or `+` and up to 40 letters, digits, `.` or `-` |
+| `agent_description` | yes | what it does, at most 1,024 characters |
+| `network_hosts` | no | the hosts it connects to ([8](#8-the-network)) |
+| `memory_mib`, `cpu`, `pids` | no | what one run needs: memory in MiB (256 unless said), CPUs (0.5), processes and threads together (64) |
+| `functions` | yes | 1 to 100 |
+| `records` | no | its kinds of records |
+
+**A function:** `id`, `name` (1 to 200), `description` (at most 1,024: what it does, and any guidance on using it),
+`level`, `inputs` and `outputs` (each a JSON Schema of the 2020-12 draft for one object, referring to nothing outside
+itself; `outputs` optional), `timeout_seconds` (1 to 3,600, 60 unless said). An agent has no instructions of its own:
+guidance on using it is written in its functions' descriptions.
+
+### Levels
+
+| Level | The function | Example |
+|---|---|---|
+| `0` | only reads | find mail, read a page |
+| `1` | changes what is kept in the space on the agent's behalf | save a note |
+| `2` | changes something outside, which a member can undo | make a draft, add a label |
+| `3` | does what others see, or what can't be taken back | send, publish, delete for good |
+
+A call whose level is above its session's trust waits for a member's yes. The level in the manifest is the
+developer's; a deployment may set another for one function.
+
+### Kinds of records
+
+`records.secrets` and `records.data` are lists of kinds, each with an `id` (none the same across both), a `name`, a
+`description`, and `fields` (at most 50). A kind of data must have fields, and may say `user_access`: `create`,
+`update`, or both, for what a member may do to its records directly. A kind of secret may have none: its fields come
+with the question that makes each secret. A kind of secret may have `oauth` instead of fields.
+
+A field: `id`, `type` (`string`, `number`, `select`, `object`, `secret`), `name`, `storage` (`keys` or `values`,
+`values` unless said; a `secret` or `object` is always `values`), `required`, and a `select`'s `options` (at most 100,
+each 1 to 100 characters).
+
+`oauth`: `provider`, `authorize_url` and `token_url` (`https://`), and optionally `scopes`, `authorize_params`,
+`scope_param`, `scope_separator` (a space or `,`), `token_auth` (`body` or `basic`), `token_format` (`form` or
+`json`), `token_path`, and `identity` (`url`, `field`, `method`, `headers`, `source`: where the account's name is
+read). A manifest never carries a client secret: a deployment registers the provider's app.
+
+## 8. The network
+
+`network_hosts`, at most 50:
+
+| Entry | Reaches |
+|---|---|
+| `"example.com"` | that host, on ports 80 and 443 |
+| `"*.example.com"` | every host under that name, and not `example.com` itself |
+| `"example.com:993"` | that host, on that port only |
+| `"any"` | any host, on any port |
+
+- **With none, a run connects to nothing.** A deployment may add hosts for an agent in its settings: a member's own
+  mail server, say. Nothing else opens a host.
+- **Every connection goes through the network proxy**, which decides it: by HTTP `CONNECT` (or a plain `http://`
+  request), or SOCKS5. Most HTTP libraries follow `HTTPS_PROXY` by themselves; a protocol that isn't the web's opens a
+  `CONNECT` tunnel. A refusal is a `400` with an `error` and a `detail`.
+- **A run never reaches a private address**, the host it runs on, or a cloud's metadata address.
+
+## 9. Publishing
+
+**A package** is one zip, named by the SHA-256 digest of its bytes: `manifest.json` and `app/` at its top, nothing
+else. Each entry stored or deflated, a relative path with no `..`, a plain file or a directory, no two the same; at
+most 1 GiB, 2 GiB unpacked, 100,000 entries. A zip made on Windows records no permissions, so a package that must
+work from anywhere starts through an interpreter. Build it reproducibly: entries sorted, dated 1 January 1980, marked
+as made on Unix with mode `755` or `644`, so the same directory always gives the same name.
+
+**A source** is one address that answers a JSON object:
+
+```json
+{
+  "schema": "decentai-v1",
   "agents": [{
-    "manifest": {…},
-    "programs": {
-      "x86_64":  {"url": "greeter/1.0.0/x86_64.zip",  "digest": "sha256:…", "size": 1140},
-      "aarch64": {"url": "greeter/1.0.0/aarch64.zip", "digest": "sha256:…", "size": 1140}
-    },
-    "base": "python-3.12",
-    "samples": {"url": "greeter/1.0.0/samples.zip", "digest": "sha256:…", "size": 2048},
-    "readme": "Greets people by name."
+    "manifest": {"schema": "decentai-v1", "agent_id": "weather", "agent_version": "1.0.0", "…": "…"},
+    "packages": {"x86_64": {"url": "weather/1.0.0/x86_64.zip", "digest": "sha256:…", "size": 60257549},
+                 "arm64":  {"url": "weather/1.0.0/arm64.zip",  "digest": "sha256:…", "size": 59085453}},
+    "readme": "# Weather\n\nForecasts for any city.",
+    "samples": {"url": "weather/1.0.0/samples.zip", "digest": "sha256:…", "size": 48213}
   }]
 }
 ```
 
-| Key | Is |
-|---|---|
-| `schema` | `3` |
-| `catalog.id`, `catalog.name` | the catalog's id, an id as in [5](#5-the-manifest); and its name, at most 200 characters |
-| `manifest` | the agent's manifest, whole ([5](#5-the-manifest)) |
-| `programs` | the program for each machine, `x86_64` or `aarch64`, at least one: the zip the sandbox runs (sandbox), built however the publisher likes |
-| `base` | optional: the sandbox base the program relies on, such as `python-3.12`. Left out, it carries everything it needs, and runs on any base |
-| `samples` | optional: a zip holding `samples.yaml` and the files it names: records and files of the resources the manifest declares, to try the agent with. They load as the human's own, and are removed in one step |
-| `readme` | optional: text for whoever reviews it |
-| a file | `url`, relative to the catalog's address or whole; `digest`, `sha256:` and the lowercase hex hash of its bytes; `size`, in bytes |
+- **At most 8 MiB and 1,000 agents.** An item is one version of one agent. A `url` is `https://`, or a path under
+  the source's address. A readme is Markdown, at most 64 KiB.
+- **Installing checks each package**: its size, its digest, and that its `manifest.json` is the item's manifest, and
+  then the manifest whole. A source's credential (headers) is sent to its own host only.
+- **A version never changes.** An update is a new item, which a member installs.
+- **Samples** are a zip with `samples.json` and the files it names, at most 64 MiB unpacked and 200 rows, each file at
+  most 2 MiB:
 
-A catalog is read whole even when an entry's manifest fails its checks: that entry is shown with its errors, and
-can't be installed.
+  ```json
+  {"story": "Three notes from a week at work, one with a picture.",
+   "files":   [{"ref": "photo", "path": "files/whiteboard.jpg"}],
+   "records": [{"ref": "first", "kind": "note", "keys": {"title": "Call the supplier"},
+                "values": {"content": "Ask about Monday.", "picture": "@photo"}}]}
+  ```
 
-**How an agent reaches a deployment:**
+  A `"@ref"` value becomes the id of what that row made. Files are made first, then records in their order.
 
-1. **An administrator saves the catalog's address as a source,** with a credential if it is private: a token, or
-   a header and value. The credential goes only to the source's own host. The API server reads the catalog and
-   keeps it as a snapshot. Nothing runs.
-2. **A human reviews one agent and installs that version,** from the catalog as they reviewed it: a catalog that
-   changed since must be reviewed again. Its files are downloaded, each checked against its digest and size, and
-   stored. From then on the deployment never needs the publisher's server. An agent's id comes from one source: the
-   same id offered by another is refused.
-3. **A runtime starts it once, with no network,** and waits for a `ready` that matches the manifest.
-4. **Chats call it,** on sandboxes of its machine and its base.
+## 10. This repository
 
-**A version never changes.** A different manifest, program, base or samples under the same version is refused, after
-an uninstall too. An update is a new version in the catalog: reading the source again offers it, a human reviews and
-installs it, and the agent keeps its records and who may use it.
-
-| Limit | |
-|---|---|
-| a catalog | 8 MiB, 100 agents |
-| a program | as the sandbox takes it: 1 GiB by default |
-| samples | 64 MiB, unpacked too |
-| a readme | 20,000 characters |
-
-**Hosting a catalog** is serving files: any https server, a bucket, a repository's raw files. A file's `url` is read
-relative to the catalog's address. Keep every published version's files where they are: a deployment that installed
-one may read it again. A private source's credential is a token or a header and value, sent to the source's own host
-only, never written in an address; a file it names on another host must be readable without it.
-
-**`samples.yaml`,** at the top of the samples zip:
-
-```yaml
-story: An accountant's first week, with three invoices.     # at most 200 characters
-records:
-  - {resource: suppliers, ref: acme, fields: {name: Acme Ltd, country: GB}}
-  - {resource: invoices, fields: {supplier: "@acme", total: "120.00"}}
-files:
-  - {resource: invoices_files, path: files/invoice-1.pdf, ref: first}
-```
-
-- `resource` names a resource the manifest declares; a row of `files` names a file resource and its `path` in the
-  zip, at most 2 MiB.
-- `ref` names a row (lowercase letters, digits and `_`, at most 40); a field's value `"@ref"` is the id that row was
-  given.
-- `files` rows load first, then `records`, in order: `"@ref"` names a row before it.
-- At most 200 rows; the zip at most 64 MiB unpacked and 1,000 entries. Each row of `records` is checked against the
-  manifest as the platform checks a record, its required fields included. A person loads an agent's samples once,
-  until they remove them.
+- `standard/` is this repository's own library, carried in each agent's package. It needs nothing but Python. It
+  speaks the lines ([3](#3-the-lines)), runs each call as a task on one loop, and gives a function `call.inputs`,
+  `call.model`, `call.say` (a `tell`; a table is written as Markdown), `call.ask` (a `question`), `call.progress`,
+  `call.give` (hands a file over and names it in the outputs), `call.file` (reads one by its id), `call.records`
+  (each record as `{ref, fields}`, its fields written where its kind keeps them) and `call.screen`.
+- `agents/<id>/` is one agent: `manifest.json`, `agent.py`, `tools/`, `requirements.txt` (exact pins),
+  `README.md` (its readme, with prompts to try), and `samples.json` with `samples/` where it ships samples.
+- `publish/build.sh` builds every package and `catalog/catalog.json` (with `catalog/examples.json` for the agents
+  that show how one is made), in Docker, from a clean export. `tests/` runs each agent as a sandbox would, against
+  stand-ins of every service.
 
 ## 11. Writing a good agent
 
-The platform enforces the manifest. The rest is convention, and it is what makes an agent people trust:
+The engine enforces the manifest. The rest is convention, and it is what makes an agent people trust:
 
-- **Own your records.** No two agents write the same records: hand a ref across, never a copy both edit.
+- **Own your records.** No two agents write the same records: hand an id across, never a copy both edit.
 - **The model reads; code decides.** Arithmetic in code, in exact decimals where it is money; comparisons in code.
   What a model extracted is checked against its source, word for word, before it is shown as fact.
 - **Never invent.** A value the source doesn't state comes back as not found. A date is `YYYY-MM-DD` or nothing.
 - **Refuse out loud.** Say which rule refused and why, with the numbers, and write nothing when refusing.
-- **Make the unattended path free.** A `schedulable` function with no model has nothing to invent, and costs nothing
-  to run every morning.
+- **Make the unattended path cheap.** A function a schedule's event leads to, with no model, has nothing to invent.
 - **Keep a trail** ordered by when things were written, not by a date a caller gave.
-- **Keys and values:** what is filtered or sorted on is a scalar in `keys`; what must be encrypted, or is an object,
-  is in `values`. Get it wrong and nothing fails: a filter finds nothing, or a secret sits in plain text. A message's
-  words, its recipients, a document's text and a person's details are `values`.
-- **Levels by what the function does in the world:** 0 reads (a file brought into the chat too); 1 changes records
-  inside the platform; 2 changes something the person can undo in their own account elsewhere (a task, a draft, a
-  folder, a cell, a label, an upload); 3 does what others see or what cannot be taken back (send, reply, share,
-  invite, post, a meeting with attendees, delete for good). Reading a secret, or asking the person to connect an
-  account, is gated by the platform on its own at its own level ([6](#6-what-a-program-may-call)), once, and may be
-  remembered: it does not raise the function's level.
+- **Keys and values:** what is matched on is a scalar in `keys`; what must be encrypted, or is an object, is in
+  `values`. Get it wrong and nothing fails: a match finds nothing, or a secret sits in plain text. A message's words,
+  its recipients, a document's text and a person's details are `values`.
+- **Levels by what the function does in the world** ([7](#levels)). Reading a secret, or asking a member for one, does
+  not raise a function's level.
 - **Be the service's good client.** Wait out a busy service as its `Retry-After` says, then say it is busy; send a
   read again after a dropped connection, never a write whose answer was lost: record its outcome as unknown. Follow
-  the service's paging to its end or say where it stopped. Run what blocks (a socket, a big file, a person's
-  pattern) off the program's loop, so the chat's other calls go on.
+  the service's paging to its end or say where it stopped. Run what blocks (a socket, a big file) off the run's loop,
+  so the session's other calls go on.
 - **Watches hand on what is new once.** Each watch is read on its own: one that fails keeps its place and says so,
   the others are handed on. A cursor moves only with the rows returned, once every watch was read. A watch whose
-  target is gone closes itself. Every agent that watches lets the person list and close its watches.
+  target is gone closes itself. Every agent that watches lets a member list and close its watches.
 - **Several accounts:** a function that works on an account takes it by its address, and a draft or a watch
   remembers the one it was made on.
-- **The person's day and week:** "today" is in the person's time zone, given as an input; the working week is theirs
+- **The member's day and week:** "today" is in the member's time zone, given as an input; the working week is theirs
   (Sunday to Thursday in much of the Gulf). Text in every script survives every path: charsets, file names, CSV
   written with a byte order mark, PDFs with fonts that hold it.
-- **A file is at most 8 MiB less 64 KiB** ([9](#9-the-standard-field-by-field)): a bigger one is refused before it
-  is fetched, with its size and a way to reach it.
 
-**Before asking anyone to approve it:**
+**Before asking anyone to install it:**
 
-- [ ] A program for each machine it should run on, each started on that machine; it runs with no arguments, from its
-      zip alone, beyond its base.
-- [ ] It says `ready` within 60 seconds with no network, writes only messages to standard output and its log to
-      standard error, implements exactly the manifest's functions, and takes several calls at once.
-- [ ] `agent.version` is raised for any change: a version never changes.
-- [ ] `network.hosts` names every host it reaches, those a download is redirected to included, with the port where it
-      isn't the web's; or is `[]`.
-- [ ] Each function's `calls` names exactly what its code calls, and its `level` says what it does in the world, as
-      above. A `schedulable` function is level 1 or less and calls no `model`.
-- [ ] Every `timeout_seconds` fits the slowest legitimate call; optional outputs are left out, not `null`.
-- [ ] A question (`chat` with `expects`) comes before any write, and the function has a safe answer for `null`.
-- [ ] Every file's `digest` and `size` in the catalog are of the bytes on the server; the source reads with no error.
-- [ ] `examples` gives prompts a person could send as they are; `instructions` says which function to start with,
-      what never to invent, and what to ask rather than assume; the readme says what it will not do.
+- [ ] A package for each CPU architecture it should run on, each started there; it runs from its zip alone, beyond
+      its base.
+- [ ] It writes only lines to standard output and its logs to standard error, implements exactly the manifest's
+      functions, takes several calls at once, and answers a stop at once.
+- [ ] `agent_version` is raised for any change: a version never changes.
+- [ ] `network_hosts` names every host it reaches, those a download is redirected to included, with the port where
+      it isn't the web's.
+- [ ] Each function's `level` says what it does in the world. Every `timeout_seconds` fits the slowest legitimate
+      call; optional outputs are left out, not `null`.
+- [ ] A question comes before any write, and the function has a safe path when it is taken back.
+- [ ] Every description says when to use the function, what never to invent, and what to ask rather than assume; the
+      readme gives prompts a member could send as they are, and says what it will not do.
+- [ ] Every package's `digest` and `size` in the source are of the bytes on the server; the source reads with no error.
 - [ ] Samples, if any, are obviously fictional, consistent with each other, and each loaded and used once.
 - [ ] Installed on a deployment, every function run once, the refusals included; the same query twice gives the same
       order.
 - [ ] Against the real service, not only a stand-in: a stand-in that accepts what the service refuses hides the bug
-      a person will meet first.
+      a member will meet first.

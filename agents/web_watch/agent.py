@@ -1,4 +1,4 @@
-"""The Web Watch agent (see manifest.yaml).
+"""The Web Watch agent (see manifest.json).
 
 Watches public pages and feeds for the change that matters: any change
 to the text or to one part of it, a phrase, a pattern's value, a number

@@ -7,8 +7,8 @@ and not on the mornings it did not. The same agent follows a blog's
 feed and says what was published since yesterday.
 
 Version 2.0.0 absorbs the former Feeds agent. Watches and feed
-subscriptions are one kind of record, checked by one schedulable
-function. Feed subscriptions kept by Feeds 1.x do not move by
+subscriptions are one kind of record, checked by one function that a
+schedule runs. Feed subscriptions kept by Feeds 1.x do not move by
 themselves: follow those feeds again (or import them from OPML).
 
 No credential.
@@ -35,6 +35,14 @@ Pages with rotating content (dates, counters, adverts) change on every
 check as `page` watches: use `selector`, `contains`, `pattern` or
 `number` for them.
 
+## Try
+
+- **Watch a price**: "Tell me when the desk lamp on https://shop.example.com/desk-lamp drops below 100. Check every morning."
+- **Wait for an announcement**: "Tell me when https://www.example.com/news mentions "registration open"."
+- **Follow a blog**: "Follow the feed on https://blog.example.com and tell me every morning about new posts that mention pricing."
+- **What changed**: "Check my web watches now and show me what is different since last time."
+- **Import my feeds**: "Import the feeds in the OPML file I attached and tell me what is new in them tomorrow morning."
+
 ## Functions
 
 | Function | Level | What it does |
@@ -44,7 +52,7 @@ check as `page` watches: use `selector`, `contains`, `pattern` or
 | `watches_close` | 1 | Stops a watch for good; its record stays, closed |
 | `watches_remove` | 2 | Deletes a watch |
 | `watches_check_now` | 0 | What a scheduled check would report now, **storing nothing** |
-| `watches_changed` | 1, schedulable | Every active watch (or one): `changed`, `items`, `problems`, `closed`, `more` |
+| `watches_changed` | 1, on a schedule | Every active watch (or one): `changed`, `items`, `problems`, `closed`, `more` |
 | `feeds_read` | 0 | A feed's latest items without watching it, optionally only those with keywords |
 | `feeds_import` | 1 | An OPML file (or its text) becomes feed watches, up to 200; ones already followed and addresses that could never be fetched are skipped and named |
 
@@ -106,8 +114,8 @@ thread, the sandbox's way out used by name. See
 ## What it will not do
 
 - Watch a page that needs JavaScript, a sign-in or a bot check: the
-  Browser agent can read such a page; a schedulable browser watch is
-  not here yet.
-- Tell a model anything to decide: the schedulable function calls none.
+  Browser agent can read such a page; a browser watch that a schedule
+  runs is not here yet.
+- Ask a model anything to decide: the function a schedule runs asks none.
 - Tested against a loopback server whose pages and feeds the tests
   change; real sites and feeds are for the first live run.

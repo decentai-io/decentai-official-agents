@@ -100,20 +100,19 @@ class TestThePackage:
         """A page or row the person can undo is level 2; a comment, which others see at once, is 3."""
         functions = {f["id"]: f for f in agents["notion"].manifest["functions"]}
         levels = {name: f["level"] for name, f in functions.items()}
-        assert agents["notion"].manifest["agent"]["version"] == "1.1.0"
+        assert agents["notion"].manifest["agent_version"] == "2.0.0"
         assert {n for n, level in levels.items() if level == 3} == {"comments_add"}
         assert {n for n, level in levels.items() if level == 2} == {
             "pages_create", "pages_update", "pages_archive", "blocks_append"}
         assert {n for n, level in levels.items() if level == 1} == {
             "watch_database", "watch_changes", "watches_close"}
         assert all("account" in f["inputs"]["properties"] for f in functions.values())
-        changes = functions["watch_changes"]
-        assert changes["schedulable"] is True and "model" not in changes["calls"]
-        assert [n for n, f in functions.items() if f.get("schedulable")] == ["watch_changes"]
+        safe = [n for n, f in functions.items() if "Safe to run on a schedule" in f["description"]]
+        assert safe == ["watch_changes"]
 
     def test_the_sign_in_is_declared_the_way_notion_wants_it(self, agents):
         """The account is read from the token's own answer; the url is
-        there only because the platform's schema asks for one."""
+        there only because the manifest's form asks for one."""
         oauth = resource(agents["notion"].manifest, "secrets", "notion")["oauth"]
         assert oauth["provider"] == "notion"
         assert (oauth["token_auth"], oauth["token_format"]) == ("basic", "json")
@@ -270,7 +269,7 @@ class TestReadingDatabases:
         result, status = invoke(agents, ex, "databases_query", {
             "database_id": ws.tasks, "filter_property": "Status",
             "filter_operator": "equals", "filter_value": "Blocked"})
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "is not an option of 'Status'" in result["error"]
         assert "Not started, In progress, Done" in result["error"]
         assert ws.stub.queries == []
 
@@ -307,7 +306,7 @@ class TestWriting:
         result, status = invoke(agents, ex, "pages_create", {
             "database_id": ws.tasks, "title": "Order lamps",
             "properties": {"Priority": "High"}}, chat_level=3)
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "has no property 'Priority'" in result["error"]
         assert "no property 'Priority'" in result["error"]
         assert "Name, Status, Owner, Due, Tags, Signed off, Budget" in result["error"]
         assert ws.stub.created == [] and provider.data == {}
@@ -317,7 +316,7 @@ class TestWriting:
         result, status = invoke(agents, ex, "pages_create", {
             "database_id": ws.tasks, "title": "Order lamps",
             "properties": {"Tags": ["Furniture", "Lighting"]}}, chat_level=3)
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "is not an option of 'Tags'" in result["error"]
         assert "'Lighting' is not an option of 'Tags'" in result["error"]
         assert "Furniture, IT, Facilities" in result["error"]
         assert ws.stub.created == [] and provider.data == {}
@@ -367,7 +366,7 @@ class TestWriting:
         ex, provider = executor(ws)
         result, status = invoke(agents, ex, "pages_update", {
             "page_id": ws.desks, "properties": {"Status": "Blocked"}}, chat_level=3)
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "is not an option of 'Status'" in result["error"]
         assert ws.stub.updated == [] and provider.data == {}
 
     def test_blocks_are_appended_in_order(self, agents, ws):
@@ -477,14 +476,14 @@ class TestTheConnection:
     def test_a_page_not_shared_says_how_to_share_it(self, agents, ws):
         ex, _ = executor(ws)
         result, status = invoke(agents, ex, "pages_read", {"page_id": ws.minutes})
-        assert status == "error" and result["kind"] == "denied"
+        assert status == "error" and "did not let the integration open this" in result["error"]
         assert "Connections" in result["error"] and "integration" in result["error"]
 
     def test_an_unknown_id_carries_the_same_hint(self, agents, ws):
         ex, _ = executor(ws)
         result, status = invoke(agents, ex, "databases_get",
                                 {"database_id": "00000000-0000-4000-8000-000000000000"})
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "Notion found nothing with that id" in result["error"]
         assert "not shared with the integration" in result["error"]
         assert "Connections" in result["error"]
 
@@ -507,19 +506,19 @@ class TestTheConnection:
         ws.stub.limit_next, ws.stub.retry_after = 10, "40"
         ex, _ = executor(ws)
         result, status = invoke(agents, ex, "search_find", {"query": "launch"})
-        assert status == "error" and result["kind"] == "rate"
+        assert status == "error" and "Notion is busy" in result["error"]
         assert "40 seconds" in result["error"] and ws.stub.limited == 1
 
     def test_an_expired_token_says_reconnect_and_writes_nothing(self, agents, ws):
         ex, provider = executor(ws, access_token="expired")
         result, status = invoke(agents, ex, "search_find", {"query": "launch"})
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnect" in result["error"]
         assert "reconnect" in result["error"]
         result, status = invoke(agents, ex, "pages_create", {
             "database_id": ws.tasks, "title": "Order lamps"}, chat_level=3)
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnect" in result["error"]
         result, status = invoke(agents, ex, "watch_database", {"database_id": ws.tasks})
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnect" in result["error"]
         assert provider.data == {} and ws.stub.created == []
 
     def test_no_credential_is_a_plain_answer(self, agents):
@@ -547,7 +546,7 @@ class TestDataSources:
         schema = ok(invoke(agents, ex, "databases_get", {"database_id": ws.tasks}))
         assert [s["name"] for s in schema["data_sources"]] == ["Office move tasks", "Archive 2025"]
         result, status = invoke(agents, ex, "databases_query", {"database_id": ws.tasks})
-        assert status == "error" and result["kind"] == "invalid" and "2 data sources" in result["error"]
+        assert status == "error" and "2 data sources" in result["error"]
         # Each is read by its own id, which a search gives.
         archive = schema["data_sources"][1]["data_source_id"]
         assert ok(invoke(agents, ex, "databases_query", {"database_id": archive}))["rows"] == []
@@ -575,7 +574,7 @@ class TestExactValues:
         assert b'"number": 12.50' in sent[0] and b'"number": 0.1}' in sent[1]
         refused, status = invoke(agents, ex, "pages_update", {
             "page_id": ws.desks, "properties": {"Budget": "1,250"}}, chat_level=2)
-        assert status == "error" and refused["kind"] == "invalid" and "1250" in refused["error"]
+        assert status == "error" and "1250" in refused["error"]
         rows = ok(invoke(agents, ex, "databases_query", {
             "database_id": ws.tasks, "filter_property": "Budget", "filter_operator": "less_than",
             "filter_value": "12.6"}))
@@ -627,7 +626,7 @@ class TestPeopleAndFilters:
         assert row["properties"]["Assignee"] == "Omar Nasser, ليلى حداد"
         refused, status = invoke(agents, ex, "pages_update", {
             "page_id": made["page_id"], "properties": {"Assignee": "Zaid"}}, chat_level=2)
-        assert status == "error" and refused["kind"] == "invalid" and "Dana Harbour" in refused["error"]
+        assert status == "error" and "Dana Harbour" in refused["error"]
         assert len(ws.stub.updated) == 0
 
     def test_a_compound_filter_is_built_from_the_schema(self, agents, ws):
@@ -650,7 +649,7 @@ class TestPeopleAndFilters:
         ex, _ = executor(ws)
         result, status = invoke(agents, ex, "databases_query", {"database_id": crew, "filter": {
             "conditions": [{"property": "Priority", "operator": "equals", "value": "High"}]}})
-        assert status == "error" and result["kind"] == "invalid" and "Task, Assignee" in result["error"]
+        assert status == "error" and "Task, Assignee" in result["error"]
         assert ws.stub.queries == []
 
 

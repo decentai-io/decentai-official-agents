@@ -1,4 +1,4 @@
-"""The Google Drive agent (2.0.0: Drive with Docs, Sheets and Forms) as its own program, against a loopback Google
+"""The Google Drive agent (3.0.0: Drive with Docs, Sheets and Forms) as its own program, against a loopback Google
 that is as strict as the real one where the agent depends on it (tests/gdrive_stub.py). Sidra Office Supplies keeps a
 lease and a budget in My Drive, a price list in its "Sidra Sales" shared drive, a proposal as a Google Doc with two
 tabs, an Orders spreadsheet in a decimal-comma locale, and a feedback form.
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 import requests
-import yaml
+
 
 from tests.conftest import resource
 from tests.gdrive_stub import FOLDER, ROOT, GoogleStub
@@ -75,8 +75,8 @@ def direct(stub, path):
 
 
 def manifest():
-    return yaml.safe_load((Path(__file__).resolve().parents[1] / "agents" / AGENT / "manifest.yaml")
-                          .read_text(encoding="utf-8"))
+    return json.loads((Path(__file__).resolve().parents[1] / "agents" / AGENT / "manifest.json")
+                      .read_text(encoding="utf-8"))
 
 
 # -- the package -------------------------------------------------------------------------------------------------------
@@ -88,15 +88,15 @@ class TestThePackage:
     def test_one_agent_of_fifty_functions_with_honest_levels(self):
         doc = manifest()
         functions = {f["id"]: f for f in doc["functions"]}
-        assert doc["agent"]["version"] == "2.0.1" and 40 <= len(functions) <= 55
-        assert len(doc["agent"]["instructions"]) <= 4000 and len(doc["agent"]["examples"]) <= 6
+        assert doc["agent_version"] == "3.0.0" and 40 <= len(functions) <= 55
+        assert len(doc["agent_description"]) <= 1024
         for f in functions.values():
-            if f.get("schedulable"):
-                assert f["level"] <= 1 and "model" not in f["calls"], f["id"]
-            if "record.create:google" in f.get("calls", []):
-                assert f["level"] >= 1, f["id"]
-        assert {f["id"] for f in functions.values() if f.get("schedulable")} == {
-            "changes_new", "comments_new", "rows_new", "responses_new"}
+            assert len(f["description"]) <= 1024, f["id"]
+        safe = {f["id"] for f in functions.values() if "Safe to run on a schedule" in f["description"]}
+        assert safe == {"changes_new", "comments_new", "rows_new", "responses_new"}
+        assert {functions[i]["level"] for i in safe} == {1}
+        # A run never connects an account: a member does, in the space's secrets.
+        assert "account_connect" not in functions
         assert functions["files_download"]["level"] == 0
         assert {functions[i]["level"] for i in ("files_upload", "files_trash", "sheets_append", "docs_insert",
                                                 "edits_apply")} == {2}
@@ -105,13 +105,14 @@ class TestThePackage:
 
     def test_the_google_account_is_the_shared_block_and_many_may_be_connected(self):
         google = resource(manifest(), "secrets", "google")
-        assert google["binding"] == {"cardinality": "many", "required": True}
+        assert google["oauth"]["provider"] == "google"
+
         assert "https://www.googleapis.com/auth/forms.responses.readonly" in google["oauth"]["scopes"]
 
     def test_document_text_lives_in_values_never_in_keys(self):
-        edit = {f["name"]: f["storage"] for f in resource(manifest(), "data", "edit")["fields"]}
+        edit = {f["id"]: f.get("storage", "values") for f in resource(manifest(), "data", "edit")["fields"]}
         assert edit["old_text"] == edit["new_text"] == edit["title"] == "values"
-        share = {f["name"]: f["storage"] for f in resource(manifest(), "data", "share")["fields"]}
+        share = {f["id"]: f.get("storage", "values") for f in resource(manifest(), "data", "share")["fields"]}
         assert share["who"] == "values"
 
 
@@ -136,7 +137,7 @@ class TestAccounts:
     def test_with_none_connected_a_read_says_how_to_connect(self, agents, google):
         ex = Chat(Records())
         result, status = call(agents, ex, "files_search", {"query": "x"})
-        assert status == "error" and "account_connect" in result["error"]
+        assert status == "error" and "space's secrets" in result["error"], result
 
 
 # -- finding, in every drive -------------------------------------------------------------------------------------------
@@ -215,7 +216,7 @@ class TestDownload:
         google.files[big]["size"] = str(40 * 1024 * 1024)
         ex, _ = chat(google)
         result, status = call(agents, ex, "files_download", {"item_id": big}, level=0)
-        assert status == "error" and result["kind"] == "too_large"
+        assert status == "error" and "was not downloaded" in result["error"]
         assert "40.0 MB" in result["error"] and f"docs.google.com/file/d/{big}" in result["error"]
         assert not [r for r in google.requests("GET", big) if r["query"].get("alt") == "media"]
 
@@ -223,7 +224,7 @@ class TestDownload:
         google.files[google.doc]["_export_size"] = 11 * 1024 * 1024
         ex, _ = chat(google)
         result, status = call(agents, ex, "files_download", {"item_id": google.doc}, level=0)
-        assert status == "error" and result["kind"] == "too_large" and "docs.google.com" in result["error"]
+        assert status == "error" and "may be at most 10 MB" in result["error"] and "docs.google.com" in result["error"]
 
 
 # -- filing ------------------------------------------------------------------------------------------------------------
@@ -232,7 +233,8 @@ class TestFiling:
     def test_a_small_file_goes_up_in_one_multipart_request_under_its_arabic_name(self, agents, google):
         ex, _ = chat(google)
         ref = ex.file("عقد الإيجار.pdf", LEASE)
-        result = ok(agents, ex, "files_upload", {"file_ref": ref, "folder_path": "/Contracts"})
+        result = ok(agents, ex, "files_upload", {"file_ref": ref, "folder_path": "/Contracts",
+                                                 "name": "عقد الإيجار.pdf"})
         assert result["item"]["name"] == "عقد الإيجار.pdf" and result["item"]["folder"] == "Contracts"
         assert google.uploads == ["multipart"]
         assert google.by_path("/Contracts/عقد الإيجار.pdf")["_content"] == LEASE
@@ -255,17 +257,17 @@ class TestFiling:
     def test_a_name_already_in_the_folder_gets_a_number(self, agents, google):
         ex, _ = chat(google)
         ref = ex.file("Riverside office lease.pdf", b"%PDF new")
-        result = ok(agents, ex, "files_upload", {"file_ref": ref, "folder_path": "/Contracts"})
+        named = {"file_ref": ref, "folder_path": "/Contracts", "name": "Riverside office lease.pdf"}
+        result = ok(agents, ex, "files_upload", named)
         assert result["item"]["name"] == "Riverside office lease 1.pdf"
-        replaced = ok(agents, ex, "files_upload", {"file_ref": ref, "folder_path": "/Contracts",
-                                                   "on_conflict": "replace"})
+        replaced = ok(agents, ex, "files_upload", {**named, "on_conflict": "replace"})
         assert replaced["replaced"] is True
 
     def test_folders_moves_copies_trash_restore_and_versions(self, agents, google):
         ex, _ = chat(google)
         folder = ok(agents, ex, "files_create_folder", {"name": "2026", "folder_path": "/Contracts"})["item"]
         again, status = call(agents, ex, "files_create_folder", {"name": "2026", "folder_path": "/Contracts"})
-        assert status == "error" and again["kind"] == "conflict"
+        assert status == "error" and "already has a folder named" in again["error"]
         lease = google.by_path("/Contracts/Riverside office lease.pdf")["id"]
         moved = ok(agents, ex, "files_move", {"item_id": lease, "to_folder_id": folder["item_id"],
                                               "new_name": "Lease 2026.pdf"})["item"]
@@ -348,7 +350,7 @@ class TestRateLimits:
                     message="Request had insufficient authentication scopes.")
         ex, _ = chat(google)
         result, status = call(agents, ex, "files_search", {"query": "lease"})
-        assert status == "error" and result["kind"] == "scope"
+        assert status == "error" and "reconnect" in result["error"]
 
 
 # -- docs --------------------------------------------------------------------------------------------------------------
@@ -396,7 +398,7 @@ class TestDocs:
                                                     "new_text": "Delivery within 10 working days."}, level=1)
         google.edit_as(google.doc, 0, 6, "Signed by Omar.")
         result, status = call(agents, ex, "edits_apply", {"edit_ref": proposed["edit_ref"]})
-        assert status == "error" and result["kind"] == "conflict"
+        assert status == "error" and "changed after this edit was proposed" in result["error"]
         assert provider.data["edit"][proposed["edit_ref"]]["keys"]["status"] == "refused"
 
     def test_a_change_landing_while_the_edit_is_sent_is_refused_by_google(self, agents, google):
@@ -405,7 +407,7 @@ class TestDocs:
                                                     "new_text": "Delivery within 10 working days."}, level=1)
         google.before_batch = lambda doc_id: google.edit_as(doc_id, 0, 6, "Signed by Omar.")
         result, status = call(agents, ex, "edits_apply", {"edit_ref": proposed["edit_ref"]})
-        assert status == "error" and result["kind"] == "conflict" and "Nothing in the document" in result["error"]
+        assert status == "error" and "Nothing in the document was changed" in result["error"]
         assert google.doc_text(google.doc, 0)[1] == "Delivery within 15 working days."
 
     def test_paragraphs_are_added_at_the_end_and_after_one_with_their_style(self, agents, google):
@@ -424,7 +426,7 @@ class TestDocs:
         google.before_batch = lambda doc_id: google.edit_as(doc_id, 0, 6, "Signed by Omar.")
         ex, _ = chat(google)
         result, status = call(agents, ex, "docs_insert", {"document_id": google.doc, "paragraphs": ["Late"]})
-        assert status == "error" and result["kind"] == "conflict"
+        assert status == "error" and "nothing was written" in result["error"]
 
     def test_a_new_document_with_its_paragraphs(self, agents, google):
         ex, _ = chat(google)

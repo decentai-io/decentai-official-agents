@@ -1,4 +1,4 @@
-"""The Documents agent (see manifest.yaml).
+"""The Documents agent (see manifest.json).
 
 Reads PDFs, Word files, decks, pictures and text to their end, page by page, and reads what only a picture holds
 through the model's picture input, marked as such; extracts fields over the whole document in windows, each value

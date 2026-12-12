@@ -139,14 +139,14 @@ class TestReading:
         url = web.page("/logo.png", b"\x89PNG\r\n\x1a\n" + bytes(200), "image/png")
         ex, _ = make()
         result, status = invoke(agents, ex, "pages_read", {"url": url})
-        assert status == "error" and result["kind"] == "unsupported"
+        assert status == "error" and "cannot be read as text" in result["error"]
         assert "image/png" in result["error"]
 
     def test_an_error_status_is_reported(self, agents, web):
         url = web.fail("/down", 503)
         ex, _ = make()
         result, status = invoke(agents, ex, "pages_read", {"url": url})
-        assert status == "error" and result["kind"] == "http"
+        assert status == "error" and "answered HTTP 503" in result["error"]
         # An error's other keys travel in its words, as JSON.
         assert '"status": 503' in result["error"]
 
@@ -180,7 +180,7 @@ class TestFinding:
     def test_no_phrase_is_refused(self, agents, web):
         ex, _ = make()
         result, status = invoke(agents, ex, "pages_find", {"url": web.url + "/x"})
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "Give a phrase" in result["error"]
 
 
 class TestSaving:
@@ -236,7 +236,7 @@ class TestSaving:
         for function in ("pages_save", "pages_read"):
             result, status = invoke(agents, ex, function, {"url": url})
             assert status == "error", result
-            assert result["kind"] == "too_large"
+            assert "so it was not read" in result["error"]
             assert f'"size": {size}' in result["error"] and f'"limit": {FILE_MOST}' in result["error"]
             assert f"{size:,} bytes" in result["error"] and f"{FILE_MOST:,} bytes" in result["error"]
             assert url in result["error"] and "in parts" not in result["error"]
@@ -264,7 +264,7 @@ class TestSaving:
         url = web.page("/wall", CHALLENGE)
         ex, _ = make()
         result, status = invoke(agents, ex, "pages_save", {"url": url})
-        assert status == "error" and result["kind"] == "blocked", result
+        assert status == "error" and "is a bot check" in result["error"], result
         assert '"needs_browser": true' in result["error"] and not ex.files
 
 
@@ -279,7 +279,7 @@ class TestAddressSafety:
         ex, _ = make()
         result, status = invoke(agents, ex, "pages_read", {"url": url})
         assert status == "error", result
-        assert result["kind"] == "forbidden" and why in result["error"]
+        assert "Only public internet addresses are fetched" in result["error"] and why in result["error"]
 
     def test_loopback_is_refused_without_the_test_variable(self, agents, monkeypatch):
         monkeypatch.delenv(LOOPBACK_VARIABLE, raising=False)
@@ -289,7 +289,7 @@ class TestAddressSafety:
             ex, _ = make()
             result, status = invoke(agents, ex, "pages_read", {"url": url})
             assert status == "error", result
-            assert result["kind"] == "forbidden" and "loopback" in result["error"]
+            assert "Only public internet addresses are fetched" in result["error"] and "loopback" in result["error"]
             assert stub.hits == {}
         finally:
             stub.stop()
@@ -299,7 +299,7 @@ class TestAddressSafety:
         ex, _ = make()
         result, status = invoke(agents, ex, "pages_read", {"url": url})
         assert status == "error", result
-        assert result["kind"] == "forbidden" and "169.254.169.254" in result["error"]
+        assert "Only public internet addresses are fetched" in result["error"] and "169.254.169.254" in result["error"]
 
     def test_redirects_stop_after_five(self, agents, web):
         for n in range(7):
@@ -307,7 +307,7 @@ class TestAddressSafety:
         web.page("/hop7", "<p>arrived</p>")
         ex, _ = make()
         result, status = invoke(agents, ex, "pages_read", {"url": web.url + "/hop0"})
-        assert status == "error" and result["kind"] == "too_many_redirects"
+        assert status == "error" and "redirected more than 5 times" in result["error"]
         assert web.hits.get("/hop6") is None
 
     @pytest.mark.parametrize("url", [
@@ -318,7 +318,7 @@ class TestAddressSafety:
     def test_other_schemes_and_credentials_are_refused(self, agents, url):
         ex, _ = make()
         result, status = invoke(agents, ex, "pages_read", {"url": url})
-        assert status == "error" and result["kind"] == "invalid_url", result
+        assert status == "error" and "fetched" in result["error"], result
 
     def test_a_huge_body_is_read_only_up_to_the_cap(self, agents, web):
         url = web.page("/huge.txt", "line of text\n" * 700_000, "text/plain")
@@ -388,7 +388,7 @@ class TestBehindThePlatformsWayOut:
         ex, _ = make()
         result, status = invoke(agents, ex, "pages_read", {"url": url})
         assert status == "error", result
-        assert result["kind"] == "forbidden"
+        assert "Refused to fetch" in result["error"]
         assert web.hits == {}
 
     def test_a_name_that_resolves_inside_is_refused_by_it(self, agents, web, proxy):
@@ -397,7 +397,7 @@ class TestBehindThePlatformsWayOut:
         result, status = invoke(agents, ex, "pages_read", {
             "url": "http://inside.harbourline.example/admin"})
         assert status == "error", result
-        assert result["kind"] == "network"
+        assert "could not be reached" in result["error"]
         assert "not a public address" in result["error"]
         assert proxy.refusals == 0
 
@@ -407,7 +407,7 @@ class TestBehindThePlatformsWayOut:
         result, status = invoke(agents, ex, "pages_read", {
             "url": "https://inside.harbourline.example/admin"})
         assert status == "error", result
-        assert result["kind"] == "network"
+        assert "could not be reached" in result["error"]
         assert "not a public address" in result["error"]
 
     def test_an_address_written_as_one_is_refused_before_it_is_asked(
@@ -417,7 +417,7 @@ class TestBehindThePlatformsWayOut:
         result, status = invoke(agents, ex, "pages_read", {
             "url": "http://169.254.169.254/latest/meta-data/"})
         assert status == "error", result
-        assert result["kind"] == "forbidden" and "link-local" in result["error"]
+        assert "Refused to fetch" in result["error"] and "link-local" in result["error"]
         assert proxy.refusals == 0
 
     def test_a_redirect_inside_is_refused_at_the_hop(self, agents, web, proxy):
@@ -435,7 +435,7 @@ class TestBehindThePlatformsWayOut:
         result, status = invoke(agents, ex, "pages_read", {
             "url": "http://nowhere.harbourline.example/"})
         assert status == "error", result
-        assert result["kind"] == "network"
+        assert "does not resolve" in result["error"]
         assert "does not resolve" in result["error"]
 
 
@@ -526,7 +526,7 @@ class TestWhatOnlyABrowserSees:
             assert outcome == "success" and result["needs_browser"] is True
             assert result["browser_reason"] == "blocked" and "Cloudflare" in result["note"]
         else:
-            assert outcome == "error" and result["kind"] == "blocked", result
+            assert outcome == "error" and "with a bot check" in result["error"], result
             assert '"needs_browser": true' in result["error"] and "Cloudflare" in result["error"]
 
     def test_a_sign_in_is_named(self, agents, web):
@@ -538,11 +538,11 @@ class TestWhatOnlyABrowserSees:
         assert status == "success" and result["needs_browser"] is True
         assert result["browser_reason"] == "sign_in"
         result, status = invoke(agents, ex, "pages_read", {"url": web.url + "/private"})
-        assert status == "error" and result["kind"] == "sign_in"
+        assert status == "error" and "needs a sign-in" in result["error"]
         assert '"needs_browser": true' in result["error"]
 
-    def test_the_instructions_hand_such_a_page_to_the_browser(self, agents):
-        words = agents["web_reader"].manifest["agent"]["instructions"]
+    def test_the_description_hands_such_a_page_to_the_browser(self, agents):
+        words = agents["web_reader"].manifest["agent_description"]
         assert "browse_run" in words and "needs_browser" in words and "sign" in words
 
 

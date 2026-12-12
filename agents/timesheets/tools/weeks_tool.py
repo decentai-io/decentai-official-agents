@@ -216,5 +216,5 @@ class WeeksTool(ToolBase):
                               in wrong[:5])
             return {"error": f"The workbook did not read back as written ({len(wrong)} cells): {where}."}, "error"
         filename = f"timesheet-{week}.xlsx"
-        return {"file_ref": call.give(filename, raw), "filename": filename, "total": summary["total"],
+        return {"file_id": call.give(filename, raw), "filename": filename, "total": summary["total"],
                 "verified": True, "cells_checked": len(written)}, "success"

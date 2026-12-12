@@ -7,9 +7,9 @@ import email
 import email.policy
 from datetime import datetime, timedelta, timezone
 
-import pytest
-import yaml
+import json
 
+import pytest
 
 from tests.harness import Chat, Records, probe, requirements, run, way_out
 from tests.conftest import ROOT, declaring
@@ -50,11 +50,24 @@ def fill(stub):
     return stub
 
 
+def manifest():
+    return json.loads((ROOT / "mail" / "manifest.json").read_text(encoding="utf-8"))
+
+
+def added(agents, stub):
+    """The stub's servers are no common provider's: a member adds them
+    in the agent's settings, as one adds a server only they know, and
+    the way out opens them beside the manifest's own."""
+    declaring(agents["mail"], [*manifest()["network_hosts"], f"imap.sidra.example:{stub.imap_port}",
+                               f"smtp.sidra.example:{stub.smtp_port}"])
+    return stub
+
+
 @pytest.fixture
-def mail():
+def mail(agents):
     """The stub's servers, under the names its credential gives out,
-    each with its port: the way out opens what the account names."""
-    stub = fill(MailStub().start())
+    each with its port, added in the agent's settings."""
+    stub = added(agents, fill(MailStub().start()))
     yield stub
     stub.stop()
 
@@ -80,22 +93,21 @@ class TestThePackage:
         assert probe(agent) == []
 
     def test_it_needs_only_requests_and_declares_every_server_with_its_port(self):
-        manifest = yaml.safe_load(
-            (ROOT / "mail" / "manifest.yaml").read_text(encoding="utf-8"))
         # standard.watch (and its HttpError) import requests: the one package carried, pinned.
         assert [r.split("==")[0] for r in requirements(ROOT / "mail")] == ["certifi", "charset-normalizer", "idna",
                                                                          "requests", "urllib3"]
-        hosts = manifest["network"]["hosts"]
-        named = [host for host in hosts if isinstance(host, str)]
-        assert all(host.rsplit(":", 1)[1] in ("993", "465", "587") for host in named)
-        # The standard's from_secret carries no port: the account's field does.
-        assert [host for host in hosts if not isinstance(host, str)] == [
-            {"from_secret": "account.imap_host"}, {"from_secret": "account.smtp_host"}]
+        hosts = manifest()["network_hosts"]
+        assert hosts and len(hosts) <= 50
+        assert all(host.rsplit(":", 1)[1] in ("993", "465", "587") for host in hosts)
+        # A server no manifest can know is added by a member in the agent's settings: the descriptions say so.
+        [secret] = manifest()["records"]["secrets"]
+        assert "settings" in secret["description"] and "settings" in manifest()["agent_description"]
 
     def test_the_servers_the_code_knows_are_the_ones_the_manifest_declares(self):
         """A provider known by name and not declared would be refused
-        where agents are confined; one declared and not known is a
-        host nobody asked for."""
+        where agents are confined. The manifest declares more: the
+        servers of the common providers a member reaches by choosing
+        other, each named with its port."""
         import importlib.util
 
         spec = importlib.util.spec_from_file_location(
@@ -106,10 +118,10 @@ class TestThePackage:
         for imap, smtp, ports in servers.PROVIDERS.values():
             known.add(f"{imap}:{servers.IMAP_PORT}")
             known.update(f"{smtp}:{port}" for port in ports)
-        manifest = yaml.safe_load(
-            (ROOT / "mail" / "manifest.yaml").read_text(encoding="utf-8"))
-        assert {host for host in manifest["network"]["hosts"]
-                if isinstance(host, str)} == known
+        declared = set(manifest()["network_hosts"])
+        assert known <= declared
+        assert {"outlook.office365.com:993", "smtp.office365.com:587", "imap.zoho.com:993",
+                "smtp.zoho.com:465"} <= declared
 
     def test_a_connection_encrypted_after_the_greeting_checks_the_servers_name(self):
         """STARTTLS checks the certificate against the name the
@@ -265,7 +277,7 @@ class TestFinding:
         assert "next_page_token" not in rest
 
     def test_an_account_with_an_archive_is_searched_there(self, agents):
-        stub = fill(MailStub(archive=True).start())
+        stub = added(agents, fill(MailStub(archive=True).start()))
         try:
             ex, _ = executor(stub)
             result, status = invoke(agents, ex, "search_find", {"subject": "Q-2041"})
@@ -328,23 +340,24 @@ class TestAConversation:
         ex, _ = executor(mail)
         result, status = invoke(agents, ex, "search_thread",
                                 {"thread_id": "nothing@nowhere.example"})
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "nothing@nowhere.example" in result["error"]
 
-    def test_an_attachment_is_handed_to_the_chat_as_a_file(self, agents, mail):
+    def test_an_attachment_is_handed_over_as_a_file(self, agents, mail):
         ex, _ = executor(mail)
         result, status = invoke(agents, ex, "search_save_attachment", {
             "message_id": "q2041@northlight.example", "attachment_id": "a1",
             "filename": "Q-2041.pdf"}, chat_level=2)
         assert status == "success", result
         assert result["size"] == len(QUOTE_PDF)
-        assert ex.files[result["file_ref"]] == {"name": "Q-2041.pdf", "content": QUOTE_PDF}
+        assert ex.files[result["file_id"]] == {"name": "Q-2041.pdf", "content": QUOTE_PDF}
+        assert result["files"] == [{"id": result["file_id"], "name": "Q-2041.pdf"}]
 
     def test_an_attachment_the_message_does_not_have(self, agents, mail):
         ex, _ = executor(mail)
         result, status = invoke(agents, ex, "search_save_attachment", {
             "message_id": "q2041@northlight.example", "attachment_id": "a2",
             "filename": "x.pdf"}, chat_level=2)
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "no attachment a2" in result["error"]
         assert not ex.files
 
 
@@ -437,7 +450,7 @@ class TestDrafts:
         drafted = self.drafted(agents, ex)
         result, status = invoke(agents, ex, "draft_send",
                                 {"draft_ref": drafted["draft_ref"]}, chat_level=3)
-        assert status == "error" and result["kind"] == "server"
+        assert status == "error"
         assert SUPPLIER in result["error"] and "Nothing was sent" in result["error"]
         assert mail.sent == []
         keys = provider.data["draft"][drafted["draft_ref"]]["keys"]
@@ -470,7 +483,7 @@ class TestDrafts:
         mail.PASSWORD = "app-pass-2"
         result, status = invoke(agents, ex, "draft_send",
                                 {"draft_ref": drafted["draft_ref"]}, chat_level=3)
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error"
         assert "app password" in result["error"]
         assert mail.sent == []
         keys = provider.data["draft"][drafted["draft_ref"]]["keys"]
@@ -535,8 +548,10 @@ class TestWaitingForAReply:
         assert invoke(agents, ex, "watch_check")[0]["checked"] == 0
 
     def test_the_check_can_run_on_the_clock(self, agents):
+        """A check put on a schedule runs unattended: it is low, and its description says it is safe to schedule."""
         for name in ("watch_check", "watch_new_mail"):
-            assert agents["mail"].function(name)["schedulable"] is True
+            function = agents["mail"].function(name)
+            assert function["level"] <= 1 and "schedule" in function["description"]
 
 
 class TestWatchingTheInbox:
@@ -663,16 +678,18 @@ class TestBehindThePlatformsProxy:
 
     def test_a_server_named_without_its_port_is_refused_and_told_how(
             self, agents, mail, proxy):
-        """The way out opens a server read from the account on the web's
-        ports only, unless its port is written with it."""
+        """A server the account names without its port is tried on mail's
+        own port, which the settings did not add: the refusal says which
+        host and port a member adds."""
         ex, _ = self.by_name(mail, imap_host="imap.sidra.example")
         result, status = invoke(agents, ex, "search_find")
-        assert status == "error" and result["kind"] == "refused"
-        assert "imap.sidra.example:993 is not a host this agent declared" in result["error"]
-        assert "give it as imap.sidra.example:993" in result["error"]
+        assert status == "error" and "was refused" in result["error"]
+        assert "imap.sidra.example:993 is not a host this agent's manifest names" in result["error"]
+        assert "without a port" in result["error"]
+        assert "in this agent's settings: imap.sidra.example:993" in result["error"]
         assert mail.logins == 0 and proxy.refusals == 1
 
-    def test_a_port_it_did_not_declare_is_refused(self, agents, mail, proxy):
+    def test_a_port_neither_declared_nor_added_is_refused(self, agents, mail, proxy):
         proxy.admitted([f"imap.sidra.example:{mail.imap_port}",
                         "smtp.sidra.example:465"])
         ex, _ = self.by_name(mail)
@@ -680,9 +697,9 @@ class TestBehindThePlatformsProxy:
             "to": CUSTOMER, "subject": "Refused", "body": "on this port"})
         result, status = invoke(agents, ex, "draft_send",
                                 {"draft_ref": drafted["draft_ref"]}, chat_level=3)
-        assert status == "error" and result["kind"] == "refused"
-        assert f"smtp.sidra.example:{mail.smtp_port} is not a host this agent declared" in result["error"]
-        assert "give it as" not in result["error"]
+        assert status == "error" and "was refused" in result["error"]
+        assert f"smtp.sidra.example:{mail.smtp_port} is not a host this agent's manifest names" in result["error"]
+        assert "without a port" not in result["error"]
         assert mail.sent == []
 
 
@@ -705,7 +722,7 @@ class TestSendingRefusalsAndRaces:
         ex, provider = executor(mail)
         drafted = drafted_new(agents, ex)
         result, status = invoke(agents, ex, "draft_send", {"draft_ref": drafted["draft_ref"]}, chat_level=3)
-        assert status == "error" and result["kind"] == "server", result
+        assert status == "error", result
         assert "Nothing was sent" in result["error"] and mail.received_data == []
         assert provider.data["draft"][drafted["draft_ref"]]["keys"]["status"] == "prepared"
         mail.refuse_data = False
@@ -717,7 +734,7 @@ class TestSendingRefusalsAndRaces:
         ex, provider = executor(mail)
         drafted = drafted_new(agents, ex)
         result, status = invoke(agents, ex, "draft_send", {"draft_ref": drafted["draft_ref"]}, chat_level=3)
-        assert status == "error" and result["kind"] == "server" and "Nothing was sent" in result["error"]
+        assert status == "error" and "Nothing was sent" in result["error"]
         assert provider.data["draft"][drafted["draft_ref"]]["keys"]["status"] == "prepared"
 
     def test_two_sends_of_one_draft_at_once_send_it_once(self, agents, mail):
@@ -826,7 +843,7 @@ class TestFolders:
         assert found["folder"] == "الأرشيف" and [r["message_id"] for r in found["messages"]] == [
             "old@harbourline.example"]
         missing, status = invoke(agents, ex, "search_find", {"folder": "Архив"})
-        assert status == "error" and missing["kind"] == "not_found"
+        assert status == "error" and "Архив" in missing["error"]
         assert mail.bad == []
 
 
@@ -861,11 +878,13 @@ class TestReplyAllForwardAndAttachments:
         [attached] = list(message.iter_attachments())
         assert attached.get_filename() == "Q-2041.pdf" and attached.get_content() == QUOTE_PDF
 
-    def test_chat_files_are_attached_with_arabic_names(self, agents, mail):
+    def test_files_are_attached_with_arabic_names(self, agents, mail):
+        """A file is given by its id, with the name it is attached under."""
         ex, provider = executor(mail)
         content = b"%PDF-1.4 " + bytes(range(256)) * 10
-        ref = ex.file("عرض السعر.pdf", content)
-        drafted = drafted_new(agents, ex, subject="العرض المطلوب", body="مرفق عرض السعر.", attachments=[ref])
+        file = ex.file("عرض السعر.pdf", content)
+        drafted = drafted_new(agents, ex, subject="العرض المطلوب", body="مرفق عرض السعر.",
+                              attachments=[{"id": file, "name": "عرض السعر.pdf"}])
         assert drafted["attachments"] == ["عرض السعر.pdf"]
         result, status = invoke(agents, ex, "draft_send", {"draft_ref": drafted["draft_ref"]}, chat_level=3)
         assert status == "success", result
@@ -882,8 +901,9 @@ class TestReplyAllForwardAndAttachments:
         refs = [ex.file(f"plan-{n}.pdf", b"x" * (7 * 1024 * 1024)) for n in range(3)]
         result, status = invoke(agents, ex, "draft_compose", {"to": CUSTOMER, "subject": "Plans", "body": "Here.",
                                                               "attachments": refs})
-        assert status == "error" and result["kind"] == "too_large" and "21.0 MB" in result["error"]
-        assert not provider.data.get("draft") and not provider.files.get("attachment")
+        assert status == "error" and "21.0 MB" in result["error"]
+        # Nothing was drafted, and no file was handed over.
+        assert not provider.data.get("draft") and set(ex.files) == set(refs)
 
 
 class TestWatchesThatNeverLoseMail:
@@ -938,4 +958,4 @@ class TestWatchesThatNeverLoseMail:
         assert invoke(agents, ex, "watch_new_mail")[0]["checked"] == 0
         assert invoke(agents, ex, "watch_check")[0]["checked"] == 0
         result, status = invoke(agents, ex, "watches_close", {"watch_ref": "nothing_1"})
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "nothing_1" in result["error"]

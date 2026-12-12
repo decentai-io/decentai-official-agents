@@ -187,8 +187,9 @@ class ClaimsTool(ToolBase):
             if cap is not None:
                 for day, total in sorted(meals_by_day.items()):
                     if total > cap:
+                        # The day's first receipt that was counted in its total: never one in another currency.
                         row = next(r for r in rows if r["category"] == "meals" and r["date"] == day
-                                   and r["status"] != "duplicate")
+                                   and r["status"] != "duplicate" and r["currency"] == claim_currency)
                         add(row, "policy", f"meals on {day} total {out(total)}, over meal_max_per_day {out(cap)}")
         applied = sorted(f"{name} = {value}" for name, (value, _) in rules.items())
         return rows, exceptions, applied

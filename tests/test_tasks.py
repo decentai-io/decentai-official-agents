@@ -34,9 +34,11 @@ class TestThePackage:
         agent = agents["tasks"]
         assert probe(agent) == []
 
-    def test_overdue_is_schedulable_and_a_read(self, agents):
-        function = agents["tasks"].function("tasks_overdue")
-        assert function["schedulable"] is True and function["level"] == 0
+    def test_overdue_is_a_read_for_a_schedule(self, agents):
+        """A check put on a schedule runs unattended: it only reads, and its description says it is safe to."""
+        for name in ("tasks_overdue", "deadlines_upcoming"):
+            function = agents["tasks"].function(name)
+            assert function["level"] == 0 and "schedule" in function["description"], name
 
 
 class TestTasks:

@@ -100,8 +100,8 @@ class WatchTool(ToolBase):
         except ResourceDenied as exc:
             return {"error": str(exc), "kind": exc.code or "not_found"}, "error"
         if not await call.records.list("slack"):
-            return not_connected("No Slack account is connected to this agent: connect it from the agent's "
-                                 "Credentials.")
+            return not_connected("No Slack account is connected to this agent: a member connects one in "
+                                 "the space's secrets.")
         reader = Reader(call, most)
         found = await check(call, "watch", watches, reader.read, budget=BUDGET,
                             name=lambda w: f"{w['fields'].get('which') or 'both'} on "

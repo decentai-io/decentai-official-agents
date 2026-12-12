@@ -1,5 +1,5 @@
 """Producing files people can open: Word, PDF and PowerPoint from data, and Word or PowerPoint templates filled in.
-Each is built off the agent's loop, read back before it is returned, kept to the size a chat file may be, and
+Each is built off the agent's loop, read back before it is returned, kept to the size this agent hands over, and
 recorded in ``output``."""
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ class ProduceTool(ToolBase):
         try:
             outline = deck.outline_of(call.inputs)
             if call.inputs.get("template_ref"):
-                path = await call.file(str(call.inputs["template_ref"]), "source")
+                path = await call.file(str(call.inputs["template_ref"]))
                 check_size(path)
                 template, template_name = await asyncio.to_thread(path.read_bytes), path.name
                 if kind_of(template_name, template) != "pptx":
@@ -85,7 +85,7 @@ class ProduceTool(ToolBase):
     async def fill_template(self, call):
         values = {str(k): "" if v is None else str(v) for k, v in (call.inputs.get("values") or {}).items()}
         try:
-            path = await call.file(str(call.inputs["template_ref"]), "source")
+            path = await call.file(str(call.inputs["template_ref"]))
             check_size(path)
             raw = await asyncio.to_thread(path.read_bytes)
             kind = kind_of(path.name, raw)

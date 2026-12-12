@@ -16,7 +16,6 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-import yaml
 from openpyxl import Workbook, load_workbook
 
 from standard.http import FILE_MOST
@@ -106,20 +105,18 @@ class TestThePackage:
         assert probe(agents["sheets"]) == []
 
     def test_the_manifest_is_a_merged_major_version_with_honest_levels(self):
-        manifest = yaml.safe_load((ROOT / "sheets" / "manifest.yaml").read_text(encoding="utf-8"))
-        assert manifest["agent"]["version"] == "2.0.0"
-        assert len(manifest["agent"]["instructions"]) <= 4000 and len(manifest["agent"]["examples"]) <= 6
+        manifest = json.loads((ROOT / "sheets" / "manifest.json").read_text(encoding="utf-8"))
+        assert manifest["agent_version"] == "3.0.0"
+        assert len(manifest["agent_description"]) <= 1024
+        assert all(len(f["description"]) <= 1024 for f in manifest["functions"])
         levels = {f["id"]: f["level"] for f in manifest["functions"]}
         assert len(levels) <= 100
         # A file produced with a record of the job is level 1; reads are 0; nothing here is wider.
         assert {k for k, v in levels.items() if v == 0} == {"read_inspect", "read_rows", "json_inspect", "json_select",
                                                             "json_compare"}
         assert set(levels.values()) == {0, 1}
-        for function in manifest["functions"]:
-            writes = any(c.startswith("record.create") for c in function.get("calls") or [])
-            assert function["level"] == (1 if writes else 0), function["id"]
-        job = next(r for r in manifest["resources"]["data"] if r["id"] == "job")
-        assert {f["name"]: f["storage"] for f in job["fields"]}["summary"] == "values"
+        job = next(r for r in manifest["records"]["data"] if r["id"] == "job")
+        assert {f["id"]: f.get("storage", "values") for f in job["fields"]}["summary"] == "values"
         assert not (ROOT / "json_data").exists()
 
 
@@ -241,14 +238,14 @@ class TestReading:
         ex, _ = make()
         ref = upload(ex, "big.csv", "\n".join(lines))
         result, status = invoke(agents, ex, "read_inspect", {"file_ref": ref})
-        assert status == "error" and result["kind"] == "too_large"
+        assert status == "error"
         assert "100,005 rows" in result["error"] and "100,000" in result["error"]
 
-    def test_a_file_past_a_chat_files_size_is_refused_before_reading(self, agents):
+    def test_a_file_past_what_it_reads_at_once_is_refused_before_reading(self, agents):
         ex, _ = make()
         ref = upload(ex, "huge.csv", b"a,b\n" + b"1,2\n" * (FILE_MOST // 4 + 10))
         result, status = invoke(agents, ex, "read_inspect", {"file_ref": ref})
-        assert status == "error" and result["kind"] == "too_large" and "MB" in result["error"]
+        assert status == "error" and "this agent reads a file of at most" in result["error"] and "MB" in result["error"]
 
     def test_text_that_starts_with_an_equals_sign_is_not_a_formula(self, agents):
         wb = Workbook()
@@ -477,6 +474,7 @@ class TestCombining:
         ex, _ = make()
         refs = [{"file_ref": upload(ex, name, raw), **extra} for name, raw, extra in files]
         result, status = invoke(agents, ex, "combine_files", {"files": refs, "filename": "branches", **more})
+        ex.refs = [ref["file_ref"] for ref in refs]
         return result, status, ex
 
     def test_several_files_become_one_workbook_with_a_summary(self, agents):
@@ -485,19 +483,24 @@ class TestCombining:
             ("jlt.csv", self.JLT, {"sheet_name": "JLT"})], total_column="Amount")
         assert status == "success", result
         assert result["combined"] == 3 and result["rows"] == 5
-        assert result["sheets"] == ["Summary", "All", "Marina", "deira", "JLT", "Change Log"]
+        # A run is given a file's bytes, not its name: a file with no sheet_name is named after its id.
+        deira = ex.refs[1]
+        assert result["sheets"] == ["Summary", "All", "Marina", deira, "JLT", "Change Log"]
         assert result["grand_total"] == "1537.50"
-        by_source = {f["source"]: f for f in result["files"]}
-        assert by_source["Marina"]["total"] == "222.50" and by_source["deira"]["not_a_number"] == 1
+        by_source = {f["source"]: f for f in result["sources"]}
+        assert by_source["Marina"]["total"] == "222.50" and by_source[deira]["not_a_number"] == 1
+        # The workbook handed over is named once in files, apart from the files it was given.
+        assert result["files"] == [{"id": result["file_ref"], "name": "branches.xlsx"}]
         assert by_source["JLT"]["problem"] == "missing column(s): Category; extra column(s): Card"
         everything = list(workbook(ex, result)["All"].iter_rows(values_only=True))
         assert everything[5] == ("JLT", "2026-09-18", "Northlight", None, 75, "00412")
 
     def test_each_file_is_read_with_its_own_decimal_mark(self, agents):
-        result, status, ex = self.combine(agents, [("marina.csv", self.MARINA, {}),
-                                                   ("الشارقة.csv", self.SHARJAH, {})], total_column="Amount")
+        result, status, ex = self.combine(agents, [("marina.csv", self.MARINA, {"sheet_name": "marina"}),
+                                                   ("الشارقة.csv", self.SHARJAH, {"sheet_name": "الشارقة"})],
+                                          total_column="Amount")
         assert status == "success", result
-        assert {f["source"]: f["total"] for f in result["files"]} == {"marina": "222.50", "الشارقة": "1012.50"}
+        assert {f["source"]: f["total"] for f in result["sources"]} == {"marina": "222.50", "الشارقة": "1012.50"}
         assert result["grand_total"] == "1235.00"
 
     def test_a_file_that_cannot_be_read_is_left_out_and_said(self, agents):

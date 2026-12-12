@@ -1,4 +1,4 @@
-"""Mail as Outlook keeps it: a message's row, a conversation, a folder by its name, attachments listed, and chat files
+"""Mail as Outlook keeps it: a message's row, a conversation, a folder by its name, attachments listed, and files
 attached to a draft (small ones in one request, larger ones through an upload session)."""
 
 from __future__ import annotations
@@ -150,16 +150,18 @@ async def attachments(graph: Graph, message_id: str) -> list[dict[str, Any]]:
 
 
 async def attach_files(call: Any, graph: Graph, draft_id: str, given: list[Any]) -> list[dict[str, Any]]:
-    """Chat files attached to a draft: each under 3 MB in one request, a larger one (at most a chat file's size)
-    through an upload session, its pieces in order."""
+    """Files attached to a draft, each given by its id (or as {id, name}): each under 3 MB in one request, a larger
+    one (at most FILE_MOST) through an upload session, its pieces in order. A file comes with no name of its own:
+    one given no name is named by its id and what its bytes say it is."""
     done = []
     for one in given or []:
-        path = await call.file(str(one))
+        file, named = (str(one.get("id") or ""), str(one.get("name") or "")) if isinstance(one, dict) else (str(one), "")
+        path = await call.file(file, name=named)
         data = await asyncio.to_thread(path.read_bytes)
         name = path.name
         if len(data) > FILE_MOST:
-            raise Refused(f"“{name}” is {human_size(len(data))}; at most {human_size(FILE_MOST)} can be attached "
-                          f"from the chat.", "too_large")
+            raise Refused(f"“{name}” is {human_size(len(data))}; at most {human_size(FILE_MOST)} can be "
+                          f"attached.", "too_large")
         mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
         base = f"me/messages/{segment(draft_id)}/attachments"
         if len(data) < INLINE_MOST:

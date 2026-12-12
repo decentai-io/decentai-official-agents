@@ -12,7 +12,8 @@ Reading is honest about the file's shape:
 - **Merged cells** carry their value over the whole merged range, so a merged region label isn't read as blanks.
 - **A CSV's encoding is found:** UTF-8 with or without its mark, UTF-16, and the Windows code pages Excel saves in
   (cp1256 when the text is Arabic, cp1252 otherwise). Its delimiter is found too: comma, semicolon, tab or bar.
-- Parsing runs in a thread, off the agent's loop; a file larger than a chat file may be is refused before reading.
+- Parsing runs in a thread, off the agent's loop; a file larger than this agent reads at once is refused before
+  reading.
 """
 
 from __future__ import annotations
@@ -208,21 +209,22 @@ def normalize(text: str, how: str) -> str:
 
 # -- reading a file ------------------------------------------------------------------------------------------------
 
-async def raw_of(call, resource_id: str, file_ref: str) -> Tuple[str, bytes]:
-    """A file handed to the call, or one of the resource's by its ref: its name and bytes; refused past a chat file's
-    size before a byte is read."""
-    path = await call.file(file_ref, resource_id)
+async def raw_of(call, file_ref: str) -> Tuple[str, bytes]:
+    """A file by its id: the name it was written under, and its bytes; refused past the size this agent reads before
+    a byte is read. A run is given a file's bytes and not its name: it is named by its id, with the extension its
+    bytes say."""
+    path = await call.file(file_ref)
     size = path.stat().st_size
     if size > FILE_MOST:
-        raise Refused(f"{path.name} is {human_size(size)}; a file here is at most {human_size(FILE_MOST)}. "
+        raise Refused(f"{path.name} is {human_size(size)}; this agent reads a file of at most {human_size(FILE_MOST)}. "
                       f"Split it, or keep only the sheets and columns needed.", "too_large")
     return path.name, await asyncio.to_thread(path.read_bytes)
 
 
-async def load(call, resource_id: str, file_ref: str, sheet: str = "", header_row: Optional[int] = None) -> Workbook:
+async def load(call, file_ref: str, sheet: str = "", header_row: Optional[int] = None) -> Workbook:
     """A file read into sheets, off the loop. ``header_row`` (the sheet's own row number) applies to ``sheet``, or to
     the first sheet; every other sheet's header is found."""
-    filename, raw = await raw_of(call, resource_id, file_ref)
+    filename, raw = await raw_of(call, file_ref)
     return await asyncio.to_thread(parse, file_ref, filename, raw, sheet, header_row)
 
 

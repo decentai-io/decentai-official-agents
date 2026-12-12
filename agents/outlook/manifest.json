@@ -1,0 +1,3783 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "outlook",
+  "agent_name": "Outlook",
+  "agent_version": "3.0.0",
+  "agent_description": "Your Microsoft 365 (work or school) or Outlook.com (personal) mail, calendar and To Do. Read whole conversations and attachments, draft replies, forwards and new mail with files attached and send only on your go-ahead; see your calendar, find a time that suits everyone, and invite, move, cancel or answer meetings; keep your To Do lists; and be told when a reply arrives, new mail lands or a task is ticked off. Several accounts may be connected: account_list names them, and every function takes an optional account (the address), to pass when the person names one or when several are connected. Quote what the mail and the calendar say: never invent a message, sender, date or id. Ids and links are Outlook's own: pass them on unchanged. Recipients and attendees are email addresses: take them from mail or ask, never guess one. When a date is ambiguous (\"Thursday\"), say which date you took. Some features need a work or school account (other people's free/busy, Teams links): on a personal account the agent says so.",
+  "network_hosts": [
+    "graph.microsoft.com",
+    "outlook.office.com",
+    "outlook.office365.com"
+  ],
+  "functions": [
+    {
+      "id": "account_list",
+      "name": "Connected Accounts",
+      "description": "Which Microsoft accounts are connected to this agent, by address. With more than one, pass the one meant as account on every other function.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "accounts"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "account_status",
+      "name": "Account Status",
+      "description": "Whether the connection works, the account's addresses, whether it is a work or school account or a personal one, its time zone and today's date there. Asks nobody to connect one.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "connected",
+          "email"
+        ],
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "string"
+          },
+          "addresses": {
+            "type": "array"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "timezone_note": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mail_find",
+      "name": "Find Mail",
+      "description": "Search the mailbox (or one folder) with Microsoft's search words: plain words, from:, to:, subject:, received>=2026-09-01, hasattachments:true, joined with AND/OR. Use it to find something; for what came in or unread mail, mail_list. One row per message with its thread_id, newest first as Microsoft sorts a search. page_token continues. Read before answering: mail_thread for a conversation, mail_read for one message.",
+      "level": 0,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "query"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "folder": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "default": 10
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "messages",
+          "more"
+        ],
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mail_list",
+      "name": "List Mail",
+      "description": "A folder's newest mail first (the inbox unless folder names another): optionally only unread, only from one address, or only since a date or time in the person's zone. Start here for \"what came in today\" and \"my unread mail\"; mail_find is for searching. Read before answering: mail_thread for a conversation, mail_read for one message.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "folder": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "unread_only": {
+            "type": "boolean"
+          },
+          "from": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "since": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "folder",
+          "messages",
+          "more"
+        ],
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mail_read",
+      "name": "Read Message",
+      "description": "One message whole: sender, recipients, date, its full body as text (from the HTML when that is all it has), and its attachments (files, attached messages, cloud links; inline pictures left out). A long body comes in parts: next_offset says where the next part starts; pass it as offset, and read on before saying what the message says. Quote what it says.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "message_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "message_id": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000,
+            "default": 0
+          },
+          "max_chars": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 50000,
+            "default": 20000
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "message_id",
+          "body",
+          "body_chars",
+          "attachments"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "body_chars": {
+            "type": "integer"
+          },
+          "next_offset": {
+            "type": "integer"
+          },
+          "attachments": {
+            "type": "array"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mail_thread",
+      "name": "Read Conversation",
+      "description": "A whole conversation, oldest first: every message with its own words (the history it quotes is the messages before it; quoted true gives each body whole), and the attachments of every message shown. Nothing is cut silently: when max_chars runs out, \"next\" names start and offset for the next call, and complete is false: call again with them before saying what the conversation says. Quote what it says.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "thread_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "message_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "default": 0
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000,
+            "default": 0
+          },
+          "max_chars": {
+            "type": "integer",
+            "minimum": 2000,
+            "maximum": 60000,
+            "default": 30000
+          },
+          "quoted": {
+            "type": "boolean"
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "thread_id",
+          "subject",
+          "message_count",
+          "messages",
+          "attachments",
+          "complete"
+        ],
+        "properties": {
+          "thread_id": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "message_count": {
+            "type": "integer"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "attachments": {
+            "type": "array"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "next": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mail_save_attachment",
+      "name": "Save Attachment",
+      "description": "Hand one attachment over as a file, shared with the space, for another agent to read: a file as it is, an attached message as a .eml file; at most 8 MiB less 64 KiB. Attachments are listed with each message by mail_read and mail_thread. A cloud link is not a file: open it from the message. file_id is the file's id.",
+      "level": 0,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "message_id",
+          "attachment_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "message_id": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1
+          },
+          "attachment_id": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_id",
+          "filename",
+          "size"
+        ],
+        "properties": {
+          "file_id": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mail_folders",
+      "name": "Mail Folders",
+      "description": "The mailbox's folders, child folders under their parents (path), with unread and total counts. With mail_mark, mail_move and mail_archive it keeps mail in order.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "folders"
+        ],
+        "properties": {
+          "folders": {
+            "type": "array"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mail_mark",
+      "name": "Mark Mail",
+      "description": "Mark messages read or unread, or flag them (flagged, complete, none).",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "message_ids"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "message_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 25,
+            "items": {
+              "type": "string",
+              "maxLength": 400
+            }
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "flag": {
+            "type": "string",
+            "enum": [
+              "flagged",
+              "complete",
+              "none"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "marked",
+          "failed"
+        ],
+        "properties": {
+          "marked": {
+            "type": "array"
+          },
+          "failed": {
+            "type": "array"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mail_move",
+      "name": "Move Mail",
+      "description": "Move messages to a folder, by its name, path (Clients/Harbourline) or a well-known name: inbox, archive, deleted, junk.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "message_ids",
+          "folder"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "message_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 25,
+            "items": {
+              "type": "string",
+              "maxLength": 400
+            }
+          },
+          "folder": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "moved",
+          "failed",
+          "folder"
+        ],
+        "properties": {
+          "moved": {
+            "type": "array"
+          },
+          "failed": {
+            "type": "array"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "mail_archive",
+      "name": "Archive Mail",
+      "description": "Move messages to the Archive folder.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "message_ids"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "message_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 25,
+            "items": {
+              "type": "string",
+              "maxLength": 400
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "moved",
+          "failed",
+          "folder"
+        ],
+        "properties": {
+          "moved": {
+            "type": "array"
+          },
+          "failed": {
+            "type": "array"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "draft_compose",
+      "name": "Draft New Message",
+      "description": "Prepare a new message as an Outlook draft. files are files to attach, each by its id, each at most 8 MiB less 64 KiB. Nothing is sent: show the draft to the person. Sending is draft_send, a separate step that needs their explicit go-ahead.",
+      "level": 2,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 3
+          },
+          "cc": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "bcc": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 100000,
+            "minLength": 1
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "text",
+              "html"
+            ],
+            "default": "text"
+          },
+          "files": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "description": "The file's id."
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "description": "The file's id."
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "description": "The name it is attached under, such as quote.pdf."
+                    }
+                  }
+                }
+              ]
+            },
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone is named by its id and its kind); each at most 8 MiB less 64 KiB."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "draft_ref",
+          "outlook_draft_id",
+          "to",
+          "subject",
+          "attached"
+        ],
+        "properties": {
+          "draft_ref": {
+            "type": "string"
+          },
+          "outlook_draft_id": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "attached": {
+            "type": "array"
+          },
+          "link": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "draft_reply",
+      "name": "Draft Reply",
+      "description": "Prepare a reply (all true: reply to all) as an Outlook draft: the person's words above the quoted history, the conversation kept. Answers message_id, or the latest message of thread_id; when that one is the account's own, the reply goes to whom it was sent. to and cc change the recipients. files are files to attach, each by its id, each at most 8 MiB less 64 KiB. Nothing is sent: show the draft to the person. Sending is draft_send, a separate step that needs their explicit go-ahead.",
+      "level": 2,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "body"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "message_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "thread_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 100000,
+            "minLength": 1
+          },
+          "all": {
+            "type": "boolean"
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "cc": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "files": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "description": "The file's id."
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "description": "The file's id."
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "description": "The name it is attached under, such as quote.pdf."
+                    }
+                  }
+                }
+              ]
+            },
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone is named by its id and its kind); each at most 8 MiB less 64 KiB."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "draft_ref",
+          "outlook_draft_id",
+          "to",
+          "subject",
+          "attached"
+        ],
+        "properties": {
+          "draft_ref": {
+            "type": "string"
+          },
+          "outlook_draft_id": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "cc": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "attached": {
+            "type": "array"
+          },
+          "link": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "draft_forward",
+      "name": "Draft Forward",
+      "description": "Prepare a forward of message_id (or the latest message of thread_id) to new recipients, its attachments kept, with the person's words above it. files are files to attach, each by its id, each at most 8 MiB less 64 KiB. Nothing is sent: show the draft to the person. Sending is draft_send, a separate step that needs their explicit go-ahead.",
+      "level": 2,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "to"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "message_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "thread_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 3
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 100000
+          },
+          "files": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "description": "The file's id."
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "description": "The file's id."
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "description": "The name it is attached under, such as quote.pdf."
+                    }
+                  }
+                }
+              ]
+            },
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone is named by its id and its kind); each at most 8 MiB less 64 KiB."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "draft_ref",
+          "outlook_draft_id",
+          "to",
+          "subject",
+          "attached"
+        ],
+        "properties": {
+          "draft_ref": {
+            "type": "string"
+          },
+          "outlook_draft_id": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "attached": {
+            "type": "array"
+          },
+          "link": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "draft_attach",
+      "name": "Attach Files To Draft",
+      "description": "Attach files, each by its id, to a prepared draft: under 3 MB in one request, larger ones (at most 8 MiB less 64 KiB) uploaded in pieces. Nothing is sent.",
+      "level": 2,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "draft_ref",
+          "files"
+        ],
+        "properties": {
+          "draft_ref": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "files": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255,
+                  "description": "The file's id."
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "description": "The file's id."
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 255,
+                      "description": "The name it is attached under, such as quote.pdf."
+                    }
+                  }
+                }
+              ]
+            },
+            "description": "Files to attach, each by its id, or as {id, name} to give the name it is attached under (a file given by its id alone is named by its id and its kind); each at most 8 MiB less 64 KiB.",
+            "minItems": 1
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "draft_ref",
+          "attached"
+        ],
+        "properties": {
+          "draft_ref": {
+            "type": "string"
+          },
+          "attached": {
+            "type": "array"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "draft_send",
+      "name": "Send Draft",
+      "description": "Send a prepared draft: only on the person's explicit go-ahead. Succeeds only when Outlook confirms the message left Drafts. An unconfirmed outcome is \"unknown\": say so, and never send it again (it is never sent again here); the person should look in Sent Items.",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "draft_ref"
+        ],
+        "properties": {
+          "draft_ref": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "sent",
+          "status"
+        ],
+        "properties": {
+          "sent": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent"
+            ]
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "thread_id": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "draft_discard",
+      "name": "Discard Draft",
+      "description": "Delete a prepared draft from Outlook (to Deleted Items) and mark it discarded.",
+      "level": 2,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "draft_ref"
+        ],
+        "properties": {
+          "draft_ref": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "discarded"
+        ],
+        "properties": {
+          "discarded": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "calendar_list",
+      "name": "Calendar",
+      "description": "What is on between start and end (dates or date-times in the person's zone; end left out: the start's day), recurring meetings expanded to their occurrences, all-day events as days (end is the last day), from the default calendar or the one named in calendar. Says today's date. Start here for the calendar.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "calendar": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "events",
+          "more",
+          "timezone",
+          "today"
+        ],
+        "properties": {
+          "events": {
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string"
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "calendar_get",
+      "name": "Event",
+      "description": "One event whole: its description, every attendee's answer, the Teams link, how it repeats, and whether the account organizes it.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "event_id": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "subject",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "calendar_calendars",
+      "name": "Calendars",
+      "description": "The account's calendars (its own and those shared with it), with whether each can be written to.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "calendars"
+        ],
+        "properties": {
+          "calendars": {
+            "type": "array"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "calendar_availability",
+      "name": "Free And Busy",
+      "description": "Busy periods of the account and of other people between start and end. Other people's free/busy needs a work or school account; who could not be checked is listed in unchecked, never shown as free.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "start"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "people": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "busy",
+          "unchecked",
+          "source"
+        ],
+        "properties": {
+          "busy": {
+            "type": "array"
+          },
+          "unchecked": {
+            "type": "array"
+          },
+          "source": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "calendar_find_times",
+      "name": "Find A Time",
+      "description": "Free slots of duration_minutes between from_date and to_date, on working days (the mailbox's own, or working_days; Monday to Friday when neither says) within working hours, clear of every busy period that could be checked plus a buffer. It proposes only slots free for everyone whose calendar could be checked; the others are named in unchecked: never present them as free. Each candidate is kept as a proposal_ref: book it with calendar_invite, or use calendar_create for an event with nobody invited.",
+      "level": 1,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "duration_minutes",
+          "from_date",
+          "to_date"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 480
+          },
+          "from_date": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 10
+          },
+          "to_date": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 10
+          },
+          "attendees": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "working_hours": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "start": {
+                "type": "string",
+                "maxLength": 5
+              },
+              "end": {
+                "type": "string",
+                "maxLength": 5
+              }
+            }
+          },
+          "working_days": {
+            "type": "array",
+            "maxItems": 7,
+            "items": {
+              "type": "string",
+              "enum": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday"
+              ]
+            }
+          },
+          "avoid": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "required": [
+                "start",
+                "end"
+              ],
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "maxLength": 5
+                },
+                "end": {
+                  "type": "string",
+                  "maxLength": 5
+                }
+              }
+            }
+          },
+          "buffer_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 120,
+            "default": 0
+          },
+          "max_candidates": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 5
+          },
+          "not_before": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "candidates",
+          "unchecked",
+          "working_days"
+        ],
+        "properties": {
+          "candidates": {
+            "type": "array"
+          },
+          "unchecked": {
+            "type": "array"
+          },
+          "working_days": {
+            "type": "array"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "calendar_create",
+      "name": "Create Own Event",
+      "description": "An event on the account's own calendar with no one invited: start and end (or duration_minutes), or all-day dates (start and end as dates; end is the last day).",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subject",
+          "start"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 10
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440
+          },
+          "all_day": {
+            "type": "boolean"
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "calendar": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "subject",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "calendar_invite",
+      "name": "Send Invitation",
+      "description": "A meeting with attendees, the invitation sent to them: only on the person's go-ahead. A proposal_ref from calendar_find_times gives the time and attendees. teams true adds a Teams link (work or school accounts only).",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subject"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440
+          },
+          "all_day": {
+            "type": "boolean"
+          },
+          "proposal_ref": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "attendees": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "optional_attendees": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "teams": {
+            "type": "boolean"
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "calendar": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "subject",
+          "start",
+          "end",
+          "invited"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "invited": {
+            "type": "array"
+          },
+          "link": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "calendar_update",
+      "name": "Change Event",
+      "description": "Change an event the account organizes: subject, location, description, or its time. A new start alone moves the end with it, keeping the length. Attendees are sent the change: only on the person's go-ahead.",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "event_id": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "location": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "start",
+          "end"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "calendar_cancel",
+      "name": "Cancel Event",
+      "description": "Call off an event: only on the person's go-ahead. The organizer's meeting is cancelled and its attendees told (an event with no attendees is deleted); someone else's meeting is declined instead, and its organizer told. An occurrence id cancels that occurrence; the series id the series.",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "event_id": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "cancelled",
+          "declined",
+          "note"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "cancelled": {
+            "type": "boolean"
+          },
+          "declined": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "calendar_respond",
+      "name": "Answer Invitation",
+      "description": "Accept, tentatively accept or decline an invitation, the organizer told unless send_response is false: only on the person's go-ahead.",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "response"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "event_id": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1
+          },
+          "response": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "tentative",
+              "decline"
+            ]
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "send_response": {
+            "type": "boolean"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "event_id",
+          "response"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string"
+          },
+          "response": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_lists",
+      "name": "To Do Lists",
+      "description": "The account's Microsoft To Do lists: list, elsewhere, takes one by its name or id.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "lists"
+        ],
+        "properties": {
+          "lists": {
+            "type": "array"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_list",
+      "name": "To Do Tasks",
+      "description": "A To Do list's tasks (the default list unless list names one; tasks_lists names them): open (the default), completed or all; open ones by due date, completed ones newest first. Due and completed are days in the person's zone. Start here for To Do. Tasks may be added, changed, completed and reopened freely; tasks_delete needs the person's go-ahead.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "list": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "completed",
+              "all"
+            ],
+            "default": "open"
+          },
+          "due_before": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "list_id",
+          "tasks",
+          "more"
+        ],
+        "properties": {
+          "list_id": {
+            "type": "string"
+          },
+          "tasks": {
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_get",
+      "name": "To Do Task",
+      "description": "One task whole: its note and checklist.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "list": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "task_id": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "title",
+          "status"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_create",
+      "name": "Add Task",
+      "description": "Add a task to a To Do list (the default list unless list names one). due is a date (YYYY-MM-DD) in the person's zone; reminder a date-time there.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "list": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1
+          },
+          "due": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "importance": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "reminder": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "title",
+          "status"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_update",
+      "name": "Change Task",
+      "description": "Change a task's title, due date (YYYY-MM-DD in the person's zone), importance, note or reminder; an empty due or reminder clears it.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "list": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "task_id": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "due": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "importance": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "reminder": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "title",
+          "status"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_complete",
+      "name": "Complete Task",
+      "description": "Tick a task off.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "list": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "task_id": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "status"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "completed": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_reopen",
+      "name": "Reopen Task",
+      "description": "Make a completed task open again.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "list": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "task_id": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "status"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_delete",
+      "name": "Delete Task",
+      "description": "Delete a task for good: only on the person's go-ahead.",
+      "level": 3,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "list": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "task_id": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "deleted",
+          "task_id"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "task_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_create_list",
+      "name": "New To Do List",
+      "description": "Make a new To Do list.",
+      "level": 2,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "list_id",
+          "name"
+        ],
+        "properties": {
+          "list_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watch_reply",
+      "name": "Await Reply",
+      "description": "Record that the person is waiting for a reply in a conversation (thread_id, or message_id's), from now. Record it once, then put watch_check on a schedule: it reminds while a reply is missing. Never record a second watch for the same request: watches_list shows those kept.",
+      "level": 1,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "thread_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "message_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref",
+          "subject",
+          "since"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watch_check",
+      "name": "Check For Replies",
+      "description": "Check every reply watch (or one, by watch_ref). unanswered lists the conversations still waiting; answered those where someone other than the account wrote, each watch then closed. Safe to schedule: it runs unattended.",
+      "level": 1,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "watch_ref": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "checked",
+          "unanswered",
+          "answered",
+          "problems",
+          "closed",
+          "more"
+        ],
+        "properties": {
+          "unanswered": {
+            "type": "array"
+          },
+          "answered": {
+            "type": "array"
+          },
+          "checked": {
+            "type": "integer"
+          },
+          "problems": {
+            "type": "array"
+          },
+          "closed": {
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watch_inbox",
+      "name": "Watch The Inbox",
+      "description": "Start watching the inbox (or another folder) for new mail. Leave since empty to start from now, which is almost always meant; a since is a date-time in the person's zone. only_from and skip_from take addresses or \"@domain\"s. Record it once (never a second watch for the same request), then put watch_new_mail on a schedule.",
+      "level": 1,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "folder": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "since": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "only_from": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "skip_from": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IANA zone (Asia/Dubai). Left out: the mailbox's own zone."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref",
+          "folder",
+          "since"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watch_new_mail",
+      "name": "New Mail",
+      "description": "What arrived since the last check, for every inbox watch (or one, by watch_ref): one row per message, oldest first, each naming its watch. The account's own mail and senders a watch leaves out are not reported. Act on each as the person's standing instruction says. Safe to schedule every few minutes: it runs unattended.",
+      "level": 1,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "watch_ref": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "checked",
+          "messages",
+          "problems",
+          "closed",
+          "more"
+        ],
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "checked": {
+            "type": "integer"
+          },
+          "problems": {
+            "type": "array"
+          },
+          "closed": {
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watch_tasks",
+      "name": "Watch To Do",
+      "description": "Start following one To Do list, or every list, from now: report completed hands on tasks ticked off; report all also tasks added, changed, reopened and removed. Record it once (never a second watch for the same request), then put watch_task_changes on a schedule.",
+      "level": 1,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The account's address, when several are connected."
+          },
+          "list": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "report": {
+            "type": "string",
+            "enum": [
+              "completed",
+              "all"
+            ],
+            "default": "completed"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref",
+          "lists",
+          "report"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "lists": {
+            "type": "array"
+          },
+          "report": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watch_task_changes",
+      "name": "To Do Changes",
+      "description": "What changed in the watched To Do lists since the last check: each row a task with its change (completed, and with report all: added, changed, reopened, removed). A task already reported completed is not reported again when it is edited. Safe to schedule: it runs unattended.",
+      "level": 1,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "watch_ref": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "checked",
+          "changes",
+          "problems",
+          "closed",
+          "more"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array"
+          },
+          "checked": {
+            "type": "integer"
+          },
+          "problems": {
+            "type": "array"
+          },
+          "closed": {
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_list",
+      "name": "Watches",
+      "description": "Every watch this agent keeps (replies, inbox, To Do), with what each looks at; include_closed adds those stopped.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "include_closed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watches"
+        ],
+        "properties": {
+          "watches": {
+            "type": "array"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_close",
+      "name": "Stop Watch",
+      "description": "Stop a watch for good, by its watch_ref: its schedule hears nothing more from it.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "watch_ref"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref",
+          "closed"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "records": {
+    "secrets": [
+      {
+        "id": "microsoft",
+        "name": "Microsoft Account",
+        "description": "A Microsoft account, work, school or personal, connected by signing in. Every Microsoft agent in the catalog asks for the same permissions, so one connected account can be granted to each of them. Its tokens are kept and refreshed for the agent, which is handed a short-lived access token and the address. An account connected before this version needs one reconnect to add the new permissions. api_base_url is for tests only; leave it empty.",
+        "fields": [
+          {
+            "id": "api_base_url",
+            "type": "string",
+            "name": "API Base URL (tests only)",
+            "storage": "keys"
+          }
+        ],
+        "oauth": {
+          "provider": "microsoft",
+          "authorize_url": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+          "token_url": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+          "scopes": [
+            "openid",
+            "email",
+            "offline_access",
+            "User.Read",
+            "Mail.ReadWrite",
+            "Mail.Send",
+            "MailboxSettings.Read",
+            "Calendars.ReadWrite",
+            "Files.ReadWrite.All",
+            "Chat.ReadWrite",
+            "Team.ReadBasic.All",
+            "Channel.ReadBasic.All",
+            "ChannelMessage.Send",
+            "Tasks.ReadWrite"
+          ],
+          "identity": {
+            "url": "https://graph.microsoft.com/v1.0/me",
+            "field": "userPrincipalName"
+          }
+        }
+      }
+    ],
+    "data": [
+      {
+        "id": "draft",
+        "name": "Email Draft",
+        "description": "A message prepared in Outlook (new, reply, reply to all or forward), and what became of it.",
+        "fields": [
+          {
+            "id": "outlook_draft_id",
+            "type": "string",
+            "name": "Outlook Draft ID",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "kind",
+            "type": "select",
+            "name": "Kind",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "new",
+              "reply",
+              "reply_all",
+              "forward"
+            ]
+          },
+          {
+            "id": "thread_id",
+            "type": "string",
+            "name": "Thread ID",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "prepared",
+              "sent",
+              "unknown",
+              "discarded"
+            ]
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys"
+          },
+          {
+            "id": "sent_message_id",
+            "type": "string",
+            "name": "Sent Message ID",
+            "storage": "keys"
+          },
+          {
+            "id": "content",
+            "type": "object",
+            "name": "Recipients, Subject, Text And Files"
+          }
+        ]
+      },
+      {
+        "id": "proposal",
+        "name": "Proposed Time",
+        "description": "A free slot calendar_find_times offered, and whether it was booked.",
+        "fields": [
+          {
+            "id": "start",
+            "type": "string",
+            "name": "Start",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "end",
+            "type": "string",
+            "name": "End",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "timezone",
+            "type": "string",
+            "name": "Time Zone",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "offered",
+              "booked"
+            ]
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys"
+          },
+          {
+            "id": "event_id",
+            "type": "string",
+            "name": "Event ID",
+            "storage": "keys"
+          },
+          {
+            "id": "attendees",
+            "type": "object",
+            "name": "Attendees"
+          }
+        ]
+      },
+      {
+        "id": "watch",
+        "name": "Reply Watch",
+        "description": "A conversation the person is waiting on, and when it last moved.",
+        "fields": [
+          {
+            "id": "thread_id",
+            "type": "string",
+            "name": "Thread ID",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "since",
+            "type": "string",
+            "name": "Last Message At (UTC)",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "anchor_id",
+            "type": "string",
+            "name": "Last Message ID",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "active",
+              "closed"
+            ]
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys"
+          },
+          {
+            "id": "subject",
+            "type": "string",
+            "name": "Subject",
+            "storage": "values"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "values"
+          }
+        ]
+      },
+      {
+        "id": "inbox",
+        "name": "Inbox Watch",
+        "description": "How far a mail folder has been read for the person: the time of the newest message handed on (Graph's clock, UTC), the ids on that second, and which senders count.",
+        "fields": [
+          {
+            "id": "since",
+            "type": "string",
+            "name": "Read Up To (UTC)",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "cursor_ids",
+            "type": "string",
+            "name": "Ids At That Second",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "active",
+              "closed"
+            ]
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys"
+          },
+          {
+            "id": "folder",
+            "type": "string",
+            "name": "Folder ID",
+            "storage": "keys"
+          },
+          {
+            "id": "folder_name",
+            "type": "string",
+            "name": "Folder",
+            "storage": "keys"
+          },
+          {
+            "id": "only_from",
+            "type": "string",
+            "name": "Only From",
+            "storage": "keys"
+          },
+          {
+            "id": "skip_from",
+            "type": "string",
+            "name": "Skip From",
+            "storage": "keys"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "values"
+          }
+        ]
+      },
+      {
+        "id": "taskwatch",
+        "name": "To Do Watch",
+        "description": "Where each watched To Do list's change feed was left, and which completions were handed on.",
+        "fields": [
+          {
+            "id": "list_id",
+            "type": "string",
+            "name": "List ID",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "active",
+              "closed"
+            ]
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys"
+          },
+          {
+            "id": "report",
+            "type": "select",
+            "name": "Report",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "completed",
+              "all"
+            ]
+          },
+          {
+            "id": "started",
+            "type": "string",
+            "name": "Started (UTC)",
+            "storage": "keys"
+          },
+          {
+            "id": "checked_at",
+            "type": "string",
+            "name": "Last Checked (UTC)",
+            "storage": "keys"
+          },
+          {
+            "id": "list_name",
+            "type": "string",
+            "name": "List",
+            "storage": "values"
+          },
+          {
+            "id": "links",
+            "type": "object",
+            "name": "Change Feed Places"
+          },
+          {
+            "id": "seen",
+            "type": "object",
+            "name": "Completions Handed On"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "values"
+          }
+        ]
+      }
+    ]
+  }
+}

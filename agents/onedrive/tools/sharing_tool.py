@@ -1,7 +1,7 @@
 """Who can open a file, and changing that: level 3, since others see it.
 
 Every grant and every revocation is kept as a share record, so "what have I shared, and with whom" has an answer
-that does not depend on remembering the chat. Who it went to is kept encrypted (values), never in plain keys.
+that does not depend on remembering the conversation. Who it went to is kept encrypted (values), never in plain keys.
 
 An invitation is sent as Microsoft documents it for both kinds of account: recipients, roles, requireSignIn and
 sendInvitation, and the message only when there is one. Microsoft can refuse to send the invitation email from a

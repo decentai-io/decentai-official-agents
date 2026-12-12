@@ -1,0 +1,597 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "note",
+  "agent_name": "Note",
+  "agent_version": "3.0.0",
+  "agent_description": "Your working memory across conversations. Save what was decided, find what you wrote last month, summarize a notebook, import or export it as a file. Every note is kept as a record that a member can read and edit themselves. Use it only when someone wants to save, find, summarize, import, export or synchronize notes. Never invent note contents, note refs, file ids or sync results. Every function works inside one notebook, named in its notebook input: a note in another notebook is not found, even by its ref. Ask which notebook to use when one is needed but neither stated nor safely inferable.",
+  "functions": [
+    {
+      "id": "notes_save",
+      "name": "Save Note",
+      "description": "Create a note, or update an existing one when note_ref is given; that note must be in the notebook named, or it is not found. A notebook is only a label on its notes: saving into a new name creates that notebook, so never refuse to save because a notebook does not exist yet; pick a sensible name or ask for one, then save. When a note with the same title is already in the notebook, asks the members whether to update it or keep both; with nobody to answer, both are kept.",
+      "level": 1,
+      "timeout_seconds": 10,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notebook",
+          "title"
+        ],
+        "properties": {
+          "notebook": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 8192
+          },
+          "note_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "note_ref",
+          "created"
+        ],
+        "properties": {
+          "note_ref": {
+            "type": "string"
+          },
+          "created": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "notes_get",
+      "name": "Get Note",
+      "description": "Read one note by its ref, in the notebook named; a note in another notebook is not found.",
+      "level": 0,
+      "timeout_seconds": 10,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notebook",
+          "note_ref"
+        ],
+        "properties": {
+          "notebook": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "note_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "note_ref",
+          "title"
+        ],
+        "properties": {
+          "note_ref": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "notebook": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "number"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 8192
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "notes_find",
+      "name": "Find Notes",
+      "description": "List one notebook's notes, optionally narrowed to a text query: every word of it found in a title or a content, in any case. In the order the member's settings say (by title, or newest first) when they have set one. Safe to run unattended, with no model: to watch a notebook on a cadence, put notes_find on a schedule.",
+      "level": 0,
+      "timeout_seconds": 10,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notebook"
+        ],
+        "properties": {
+          "notebook": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "notes",
+          "total"
+        ],
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "note_ref": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "notebook": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "notes_summarize",
+      "name": "Summarize Notebook",
+      "description": "Condense one notebook's notes to their substance, with the session's model. Never invents notes; says so when they are thin.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notebook"
+        ],
+        "properties": {
+          "notebook": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "focus": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "max_words": {
+            "type": "integer",
+            "minimum": 20,
+            "maximum": 500,
+            "default": 120
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "summary",
+          "note_count"
+        ],
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "note_count": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "archive_export",
+      "name": "Export Notes",
+      "description": "One notebook's notes as a CSV or JSON file, handed over as this call's file and shared with the space. A CSV starts with a byte order mark, so that Excel reads Arabic and other non-Latin text as UTF-8.",
+      "level": 2,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notebook",
+          "format"
+        ],
+        "properties": {
+          "notebook": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "json"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "note_count"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "The id of the file handed over."
+          },
+          "filename": {
+            "type": "string"
+          },
+          "note_count": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "archive_import",
+      "name": "Import Notes",
+      "description": "Create notes from a CSV file (UTF-8, with or without a byte order mark, with a title column) or a JSON file, named by its file id: one a member attached, or one a call handed over, such as an export. At most 1,000 notes. The whole file is checked before any note is written: one bad row writes nothing. A note already in the notebook with the same title and content is not made twice: importing the same file again adds nothing, and says so in skipped.",
+      "level": 2,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notebook",
+          "file_ref"
+        ],
+        "properties": {
+          "notebook": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "note_refs",
+          "imported",
+          "skipped"
+        ],
+        "properties": {
+          "note_refs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "imported": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sync_status",
+      "name": "Sync Status",
+      "description": "Report whether a connection to the remote service is kept. Level 2, because it reads the connection's secret. With none kept it says so, and asks nobody.",
+      "level": 2,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "connected",
+          "remote"
+        ],
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "remote": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sync_push",
+      "name": "Push Notes",
+      "description": "Push one notebook's notes to the remote service: a write outside the space that can't be taken back, so explain it before calling, since it may need approval. With no connection kept, the members are asked to fill one in. An example: the push is simulated, sends nothing, and says so in `simulated`.",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notebook"
+        ],
+        "properties": {
+          "notebook": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "pushed",
+          "digest",
+          "simulated"
+        ],
+        "properties": {
+          "pushed": {
+            "type": "integer"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "simulated": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "records": {
+    "secrets": [
+      {
+        "id": "connection",
+        "name": "Notebook Sync Connection",
+        "description": "Endpoint and credential for the (simulated) remote service.",
+        "fields": [
+          {
+            "id": "base_url",
+            "type": "string",
+            "name": "Service URL",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "api_token",
+            "type": "secret",
+            "name": "API Token",
+            "required": true
+          }
+        ]
+      }
+    ],
+    "data": [
+      {
+        "id": "note",
+        "name": "Note",
+        "description": "One note, belonging to a notebook.",
+        "fields": [
+          {
+            "id": "title",
+            "type": "string",
+            "name": "Title",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "notebook",
+            "type": "string",
+            "name": "Notebook",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "priority",
+            "type": "number",
+            "name": "Priority",
+            "storage": "keys"
+          },
+          {
+            "id": "content",
+            "type": "string",
+            "name": "Content",
+            "storage": "keys"
+          }
+        ],
+        "user_access": [
+          "create",
+          "update"
+        ]
+      },
+      {
+        "id": "settings",
+        "name": "Notebook Settings",
+        "description": "Per-user display and search preferences.",
+        "fields": [
+          {
+            "id": "sort_order",
+            "type": "select",
+            "name": "Sort Order",
+            "storage": "keys",
+            "options": [
+              "updated",
+              "created",
+              "title"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

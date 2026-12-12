@@ -10,6 +10,15 @@ you each morning what was ticked off.
 Same Google connection as every Google agent: connect an account once and grant it to each. Several accounts can be
 connected; every function takes `account` (the address, or a part of it that names one).
 
+## Try
+
+- **See the day**: "What is on my calendar tomorrow?"
+- **Find a time**: "Find three one-hour slots next week when dana@harbourline.example and I are both free, afternoons only, Sunday to Thursday."
+- **Book with Meet**: "Book the first of those slots with Dana, title "Office furniture", with a Google Meet link."
+- **Move a meeting**: "Move my 3pm meeting tomorrow to 4pm, same length."
+- **Add a task**: "Add "Send the chair quotation to Dana" to my Google Tasks, due Thursday, with a subtask to attach the PDF."
+- **Hear what was done**: "Every morning, tell me which of my Google Tasks were completed since the day before."
+
 ## Functions
 
 | Function | Level | What it does |
@@ -38,7 +47,7 @@ encrypted), `watch` (a cursor in Google's time).
 
 ## How it behaves
 
-- **Zones.** A time without an offset is in the calendar's zone (read once per chat), or `timezone`. "Today" is today
+- **Zones.** A time without an offset is in the calendar's zone (read once per run), or `timezone`. "Today" is today
   there, never in UTC.
 - **Idempotent booking.** The event id is chosen from the request (or `request_id`), so asking twice, or after an
   answer was lost, finds the first event (`already: true`). A lost answer is looked up by that id before anything is

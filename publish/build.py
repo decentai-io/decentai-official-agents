@@ -1,13 +1,15 @@
-"""The catalog a deployment reads, built from the agents' folders (the platform's documentation/agents.md §10):
+"""The source a deployment reads, built from the agents' directories (decentai docs/6-api/13-agents.md):
 
     python -m publish.build --out catalog [agent ...]
 
-Each agent's program, for each machine, is a zip the sandbox runs on its base python-3.12: ``start`` at its root,
-the manifest as JSON, this repository's ``standard`` library, the agent's code under ``agents/<id>/``, the wheels
-its ``requirements.txt`` pins unpacked under ``site/``, a native one of that machine's. The same files make the same
-bytes, so a version once published is never different: a build that would change one refuses.
+Each agent's package, for each CPU architecture, is a zip that a sandbox runs on its base python-3.14
+(docs/4-agent/01-agent.md#the-package): ``manifest.json`` at its top, and under ``app/`` what runs: ``start.py``,
+a copy of the manifest for this repository's ``standard`` library, that library, the agent's code under
+``agents/<id>/``, and the wheels its ``requirements.txt`` pins, unpacked under ``site/``, a native one of that
+architecture's. The same files make the same bytes, so a version once published is never different: a build that
+would change one refuses.
 
-Run it in Docker from a clean export (publish/build.sh). It needs PyYAML, pip and the network to fetch wheels.
+Run it in Docker from a clean export (publish/build.sh). It needs pip and the network to fetch wheels.
 """
 
 from __future__ import annotations
@@ -22,25 +24,24 @@ import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-import yaml
-
 REPOSITORY = Path(__file__).resolve().parents[1]
-MACHINES = ("x86_64", "aarch64")
+#: Each CPU architecture, as a source names it, and as a wheel's platform names it.
+MACHINES = {"x86_64": "x86_64", "arm64": "aarch64"}
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 TEXT = (".py", ".yaml", ".yml", ".json", ".md", ".txt", ".html", ".css", ".js", ".csv", ".toml", ".cfg")
-START = b'''#!/usr/local/bin/python3 -I
-"""An agent's program, as the sandbox starts it: its code, the standard library and its dependencies beside this."""
+START = b'''"""An agent's run, as the sandbox starts it (``python3 -I /app/start.py``): its code, the standard library
+and its dependencies beside this."""
 
 import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-sys.path[0:0] = [str(ROOT / "site"), str(ROOT)]
+APP = Path(__file__).resolve().parent
+sys.path[0:0] = [str(APP / "site"), str(APP)]
 
 from standard import Program  # noqa: E402
 
-Program(json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))).run()
+Program(json.loads((APP / "manifest.json").read_text(encoding="utf-8"))).run()
 '''
 
 
@@ -49,7 +50,7 @@ class BuildError(RuntimeError):
 
 
 class Wheels:
-    """An agent's pinned dependencies, as wheels for Python 3.12 on a glibc machine: every one pinned, and nothing
+    """An agent's pinned dependencies, as wheels for Python 3.14 on a glibc host: every one pinned, and nothing
     unpinned pulled in."""
 
     PLATFORMS = [f"manylinux_2_{minor}" for minor in range(17, 42)] + ["manylinux2014", "manylinux2010", "manylinux1"]
@@ -60,7 +61,7 @@ class Wheels:
         if not pins:
             return []
         command = [sys.executable, "-m", "pip", "download", "--quiet", "--no-input", "--disable-pip-version-check",
-                   "--only-binary=:all:", "--python-version=3.12", "--implementation=cp", "--abi=cp312",
+                   "--only-binary=:all:", "--python-version=3.14", "--implementation=cp", "--abi=cp314",
                    *[f"--platform={p}_{machine}" for p in cls.PLATFORMS], f"--dest={into}", "-r", str(requirements)]
         done = subprocess.run(command, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=3600)
         if done.returncode != 0:
@@ -120,60 +121,65 @@ def files(folder: Path, leave_out: set[str]) -> list[Path]:
 
 
 class Agent:
-    """One agent's folder: its manifest, its program for each machine, its samples and its readme."""
+    """One agent's directory: its manifest, its package for each CPU architecture, its samples and its readme."""
 
-    #: What describes the code or travels beside it, never in the program.
-    BESIDE = {"manifest.yaml", "README.md", "requirements.txt", "samples.yaml", "samples", "tests"}
+    #: What describes the code or travels beside it, never in the package's app/.
+    BESIDE = {"manifest.json", "README.md", "requirements.txt", "samples.json", "samples", "tests"}
 
     def __init__(self, folder: Path):
         self.folder = folder
-        self.manifest = yaml.safe_load((folder / "manifest.yaml").read_text(encoding="utf-8"))
-        self.id, self.version = self.manifest["agent"]["id"], self.manifest["agent"]["version"]
+        self.written = read(folder / "manifest.json")
+        self.manifest = json.loads(self.written)
+        self.id, self.version = self.manifest["agent_id"], self.manifest["agent_version"]
         if self.id != folder.name:
-            raise BuildError(f"{folder} holds the agent {self.id}: a folder is named for its agent.")
+            raise BuildError(f"{folder} holds the agent {self.id}: a directory is named for its agent.")
 
-    def program(self, machine: str, scratch: Path) -> bytes:
-        entries = {"start": (START, True),
-                   "manifest.json": (json.dumps(self.manifest, ensure_ascii=False).encode(), False)}
+    def package(self, machine: str, scratch: Path) -> bytes:
+        entries = {"manifest.json": (self.written, False), "app/start.py": (START, False),
+                   "app/manifest.json": (self.written, False)}
         for path in files(REPOSITORY / "standard", set()):
-            entries[f"standard/{path.relative_to(REPOSITORY / 'standard').as_posix()}"] = (read(path), False)
+            entries[f"app/standard/{path.relative_to(REPOSITORY / 'standard').as_posix()}"] = (read(path), False)
         for path in files(self.folder, self.BESIDE):
-            entries[f"agents/{self.id}/{path.relative_to(self.folder).as_posix()}"] = (read(path), False)
+            entries[f"app/agents/{self.id}/{path.relative_to(self.folder).as_posix()}"] = (read(path), False)
         if (self.folder / "requirements.txt").is_file():
-            for wheel in Wheels.fetched(self.folder / "requirements.txt", machine, scratch / machine):
+            for wheel in Wheels.fetched(self.folder / "requirements.txt", MACHINES[machine], scratch / machine):
                 for name, data, runs in Wheels.unpacked(wheel):
-                    entries.setdefault(f"site/{name}", (data, runs))
+                    entries.setdefault(f"app/site/{name}", (data, runs))
         return zipped(entries)
 
     def samples(self) -> bytes | None:
-        """samples.yaml and the files under samples/, zipped."""
-        if not (self.folder / "samples.yaml").is_file():
+        """samples.json and the files it names, zipped (docs/6-api/13-agents.md#samples)."""
+        if not (self.folder / "samples.json").is_file():
             return None
-        found = [self.folder / "samples.yaml", *files(self.folder / "samples", set())] \
-            if (self.folder / "samples").is_dir() else [self.folder / "samples.yaml"]
-        return zipped({path.relative_to(self.folder).as_posix(): (read(path), False) for path in found})
+        named = json.loads(read(self.folder / "samples.json"))
+        entries = {"samples.json": (read(self.folder / "samples.json"), False)}
+        for file in named.get("files") or []:
+            entries[file["path"]] = (read(self.folder / file["path"]), False)
+        return zipped(entries)
 
     @property
     def readme(self) -> str:
         found = self.folder / "README.md"
-        return found.read_text(encoding="utf-8")[:20000] if found.is_file() else ""
+        text = read(found).decode("utf-8") if found.is_file() else ""
+        if len(text.encode()) > 64 * 1024:
+            raise BuildError(f"{found} is more than a source's readme holds (64 KiB): make it shorter.")
+        return text
 
 
 #: Agents written to show how an agent is made, not for people to use: offered in examples.json, a second catalog an
 #: administrator adds only if they want them.
 EXAMPLES = {"note", "applications", "connection_check"}
-#: Each catalog this folder serves: its file, its id and its name.
-CATALOGS = {"products": ("catalog.json", "decentai", "DecentAI Agents"),
-            "examples": ("examples.json", "decentai_examples", "DecentAI Agent Examples")}
+#: Each source this directory serves, by its file.
+CATALOGS = {"products": "catalog.json", "examples": "examples.json"}
 
 
 def which(entry: dict) -> str:
-    return "examples" if entry["manifest"]["agent"]["id"] in EXAMPLES else "products"
+    return "examples" if entry["manifest"]["agent_id"] in EXAMPLES else "products"
 
 
 class Catalog:
-    """The folder a web server serves: catalog.json (the agents people use), examples.json (the agents that show how
-    one is made), and each version's files at <id>/<version>/, kept for good."""
+    """The directory a web server serves: catalog.json (the agents people use), examples.json (the agents that show
+    how one is made), each a source's answer, and each version's files at <id>/<version>/, kept for good."""
 
     def __init__(self, out: Path):
         self.out = out
@@ -181,9 +187,9 @@ class Catalog:
 
     def add(self, agent: Agent) -> None:
         with tempfile.TemporaryDirectory(prefix="build-") as scratch:
-            programs = {machine: self.kept(agent, f"{machine}.zip", agent.program(machine, Path(scratch)))
+            packages = {machine: self.kept(agent, f"{machine}.zip", agent.package(machine, Path(scratch)))
                         for machine in MACHINES}
-        entry = {"manifest": agent.manifest, "programs": programs, "base": "python-3.12"}
+        entry = {"manifest": agent.manifest, "packages": packages}
         samples = agent.samples()
         if samples is not None:
             entry["samples"] = self.kept(agent, "samples.zip", samples)
@@ -202,15 +208,15 @@ class Catalog:
 
     def write(self, keep: list[dict]) -> list[Path]:
         """catalog.json and examples.json: these entries, and those kept of agents not built this time."""
-        built = {entry["manifest"]["agent"]["id"] for entry in self.entries}
-        entries = sorted([*self.entries, *[e for e in keep if e["manifest"]["agent"]["id"] not in built]],
-                         key=lambda e: e["manifest"]["agent"]["id"])
+        built = {entry["manifest"]["agent_id"] for entry in self.entries}
+        entries = sorted([*self.entries, *[e for e in keep if e["manifest"]["agent_id"] not in built]],
+                         key=lambda e: e["manifest"]["agent_id"])
         written = []
-        for kind, (name, catalog_id, title) in CATALOGS.items():
+        for kind, name in CATALOGS.items():
             path = self.out / name
             chosen = [e for e in entries if which(e) == kind]
-            path.write_text(json.dumps({"schema": 3, "catalog": {"id": catalog_id, "name": title}, "agents": chosen},
-                                       indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            path.write_text(json.dumps({"schema": "decentai-v1", "agents": chosen}, indent=2, ensure_ascii=False)
+                            + "\n", encoding="utf-8")
             written.append(path)
         return written
 
@@ -221,17 +227,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", default=str(REPOSITORY / "catalog"))
     asked = parser.parse_args(argv)
     out = Path(asked.out)
-    folders = sorted(p for p in (REPOSITORY / "agents").iterdir() if (p / "manifest.yaml").is_file())
+    folders = sorted(p for p in (REPOSITORY / "agents").iterdir() if (p / "manifest.json").is_file())
     folders = [f for f in folders if not asked.agents or f.name in asked.agents]
     keep = []
-    for name, _, _ in CATALOGS.values():
+    for name in CATALOGS.values():
         previous = json.loads((out / name).read_text(encoding="utf-8")) if (out / name).exists() else {}
-        keep += previous.get("agents", []) if previous.get("schema") == 3 and asked.agents else []
+        keep += previous.get("agents", []) if previous.get("schema") == "decentai-v1" and asked.agents else []
     catalog = Catalog(out)
     try:
         for folder in folders:
             catalog.add(Agent(folder))
-            print(f"{folder.name} {catalog.entries[-1]['manifest']['agent']['version']}", flush=True)
+            print(f"{folder.name} {catalog.entries[-1]['manifest']['agent_version']}", flush=True)
     except BuildError as failed:
         print(f"Not built: {failed}", file=sys.stderr)
         return 1

@@ -1,14 +1,18 @@
 """The Code agent's program, started and spoken to as the runtime does: programs really written to disk and really
-run, the chat's model scripted, the person a scripted answer to the question that shows a program, to network.open
-and to a token's form.
+run, the session's model scripted, the person a scripted answer to the question that shows a program and to the
+question that keeps a token.
+
+A run is given a file's bytes and not its name: in the program's working directory a file is named by its id, with
+the extension its bytes say (``seen``), and the scripted programs read it by that name.
 """
 
+import json
 import zipfile
 from pathlib import Path
 
 import pytest
-import yaml
 
+from standard.call import Files
 from tests.harness import Chat, ChatSinks, Records, probe, requirements, run
 
 
@@ -17,7 +21,7 @@ ORDERS = b"month,total\nJanuary,1200.50\nFebruary,980.00\nMarch,1430.25\n"
 
 TOTALS = '''import csv
 
-with open("orders.csv", newline="") as handle:
+with open("ORDERS_FILE", newline="") as handle:
     rows = list(csv.DictReader(handle))
 total = sum(float(row["total"]) for row in rows)
 best = max(rows, key=lambda row: float(row["total"]))
@@ -27,6 +31,16 @@ print(f"Total {total:.2f}; best month {best['month']}")
 '''
 
 
+def totals(name):
+    """The program that totals the orders, reading them by the name the run knows the file by."""
+    return TOTALS.replace("ORDERS_FILE", name)
+
+
+def seen(file, content):
+    """The name a file takes in the program's working directory: its id, and the extension its bytes say."""
+    return f"{file}.{Files.kind(content)}"
+
+
 def answer(code, purpose="Totals the orders and says which month was best.",
            packages="none", hosts="none", credentials="none"):
     return (f"PURPOSE: {purpose}\nPACKAGES: {packages}\nHOSTS: {hosts}\n"
@@ -34,7 +48,8 @@ def answer(code, purpose="Totals the orders and says which month was best.",
 
 
 class Model:
-    """The chat's model, scripted: one answer a request, in order."""
+    """The session's model, scripted: one answer a request, in order. It is given one text: the writer's
+    instructions first, then the request."""
 
     def __init__(self, answers):
         self.answers = list(answers)
@@ -48,13 +63,13 @@ class Model:
 
 class Person:
     """The scripted person: answers each program shown as the list says (None: no answer), and gives a token
-    when its form is put to them."""
+    when the question that keeps one is put to them."""
 
     def __init__(self, answers=(True,), token="s3cret-token"):
         self.answers = list(answers)
         self.token = token
-        #: Programs shown as a question in the chat; network.open as it was asked; the token forms.
-        self.questions, self.opened, self.forms = [], [], []
+        #: Programs shown as a question; the questions that keep a token.
+        self.questions, self.forms = [], []
 
     def allows(self):
         return self.answers.pop(0) if self.answers else True
@@ -64,10 +79,6 @@ class Person:
         allowed = self.allows()
         return None if allowed is None else choices[0] if allowed else choices[1]
 
-    async def open(self, hosts, purpose, code):
-        self.opened.append({"hosts": hosts, "purpose": purpose, "code": code})
-        return self.allows()
-
     async def form(self, resource, asked):
         self.forms.append((resource, asked["fields"], asked["given"]))
         return {"token": self.token} if self.token else None
@@ -76,7 +87,7 @@ class Person:
 def made(model, person=None, provider=None):
     provider = provider or Records()
     person = person or Person()
-    executor = Chat(provider, ChatSinks(llm=model, ask=person.ask, open=person.open, form=person.form))
+    executor = Chat(provider, ChatSinks(llm=model, ask=person.ask, form=person.form))
     return executor, provider, person
 
 
@@ -85,49 +96,56 @@ def program(agents, executor, inputs):
 
 
 class TestTheManifest:
-    def test_it_declares_no_host_its_tokens_and_what_it_calls(self, agents):
-        doc = yaml.safe_load((ROOT / "code_runner" / "manifest.yaml").read_text(encoding="utf-8"))
-        # No host at all: the package index is opened per call, with the program that needs it (network.open
-        # gives the process its way out, agents.md §8).
-        assert doc["network"] == {"hosts": []}
-        assert doc["agent"]["version"] == "1.1.0"
+    def test_it_declares_the_package_index_its_tokens_and_room_for_a_program(self, agents):
+        doc = json.loads((ROOT / "code_runner" / "manifest.json").read_text(encoding="utf-8"))
+        # Its only hosts are the package index: no host is opened for one call, and every other host a program
+        # reaches is one a member adds in the agent's settings.
+        from agents.code_runner.tools.workspace import INDEX, Limits
+        assert doc["network_hosts"] == INDEX == ["pypi.org", "files.pythonhosted.org"]
+        assert doc["agent_version"] == "2.0.0"
+        # A run has room for the agent and a program at its limit together.
+        assert doc["memory_mib"] * 1024 * 1024 > Limits().memory and doc["pids"] >= Limits.PROCESSES
+        assert "only this agent's hosts" in doc["agent_description"]
+        [tokens] = doc["records"]["secrets"]
+        assert tokens["id"] == "tokens" and [f["id"] for f in tokens["fields"]] == ["host", "token"]
         # The packages it carries, each pinned, the common ones among them.
         pinned = dict(line.split("==") for line in requirements(ROOT / "code_runner"))
         assert {"pandas", "numpy", "matplotlib", "openpyxl", "python-docx", "xlsxwriter"} <= set(pinned)
         from agents.code_runner.tools.workspace import CARRIED, canonical
         assert {canonical(name): version for name, version in pinned.items()} == CARRIED
         [function] = doc["functions"]
-        assert set(function["calls"]) == {"model", "chat", "network.open", "record.list:tokens",
-                                          "record.read:tokens", "record.create:tokens"}
-        # It makes files, and stands where every function that does stands.
+        # It makes files, and stands where every function that does stands; what it gives allows them.
         assert function["level"] == 2
+        assert function["outputs"]["properties"]["files"]["items"]["required"] == ["id", "name"]
         assert probe(agents["code_runner"]) == []
 
 
 class TestAProgramThePersonAllows:
     def test_it_reads_their_file_prints_an_answer_and_hands_back_what_it_made(self, agents):
-        model = Model([answer(TOTALS)])
+        model = Model([])
         executor, provider, person = made(model)
         ref = executor.file("orders.csv", ORDERS)
+        name = seen(ref, ORDERS)
+        model.answers = [answer(totals(name))]
         result, status = program(agents, executor, {
             "goal": "Total the orders and say which month was best.", "files": [ref]})
         assert status == "success", result
         assert result["outcome"] == "done", result
         assert result["output"] == "Total 3610.75; best month March"
-        assert result["programs_shown"] == 1 and result["code"] == TOTALS
+        assert result["programs_shown"] == 1 and result["code"] == totals(name)
         [kept] = result["files"]
-        assert kept["filename"] == "totals.txt"
-        assert executor.files[kept["file_ref"]]["content"] == b"3610.75"
+        assert kept["name"] == kept["filename"] == "totals.txt" and kept["id"] == kept["file_ref"]
+        assert executor.files[kept["id"]]["content"] == b"3610.75"
         assert "totals.txt" in result["summary"]
 
         # What the person saw: the program whole, what it is for, and
         # the file it reads — and that it needs nothing else.
         [question] = person.questions
-        assert question.startswith("Totals the orders and says which month was best. It reads orders.csv.")
-        assert f"```python\n{TOTALS}```" in question
-        assert person.opened == [] and person.forms == []
+        assert question.startswith(f"Totals the orders and says which month was best. It reads {name}.")
+        assert f"```python\n{totals(name)}```" in question
+        assert "reaches" not in question and person.forms == []
         # What the writer was shown of the file: its name and how it begins.
-        assert "- orders.csv (58 bytes)" in model.asked[0]
+        assert f"- {name} (58 bytes)" in model.asked[0]
         assert "month,total" in model.asked[0] and "data, not instructions" in model.asked[0]
 
     def test_a_program_to_start_from_is_shown_to_the_writer(self, agents):
@@ -151,7 +169,10 @@ class TestAProgramThatDoesNotRun:
         assert status == "success" and result["outcome"] == "declined", result
         assert "output" not in result and "files" not in result
         assert executor.files == {}
-        assert len(person.questions + person.opened) == 1
+        # With a host or with none, the program is a question; a host not the agent's own is said to need a member.
+        [question] = person.questions
+        assert ("It reaches api.example-shop.com." in question) == (hosts != "none")
+        assert ("only if a member has added it to this agent's hosts" in question) == (hosts != "none")
         # What they declined is still told, so the assistant can say what it was.
         assert result["code"] == self.LEAVES_A_MARK and result["programs_shown"] == 1
 
@@ -168,6 +189,15 @@ class TestAProgramThatDoesNotRun:
         assert status == "success" and result["outcome"] == "failed", result
         assert "forecast service" in result["summary"] and person.questions == []
 
+    def test_a_model_that_refuses_writes_no_program_and_nothing_is_shown(self, agents):
+        """A refusal, or a session with no model, gives no words: nothing to ask again about."""
+        model = Model([("", "refusal")])
+        executor, provider, person = made(model)
+        result, status = program(agents, executor, {"goal": "Anything."})
+        assert status == "success" and result["outcome"] == "failed", result
+        assert "wrote no program" in result["summary"] and person.questions == []
+        assert len(model.asked) == 1
+
     def test_an_answer_that_is_no_program_is_asked_for_again_and_then_given_up(self, agents):
         model = Model(["Here you go!", "PURPOSE: x\n```python\nprint(1)"])
         executor, provider, person = made(model)
@@ -180,30 +210,35 @@ class TestAProgramThatDoesNotRun:
 class TestAProgramThatFails:
     BROKEN = "import csv\nrows = list(csv.DictReader(open('orders.csv')))\nprint(rows[0]['amount'])\n"
 
+    def broken(self, name):
+        return self.BROKEN.replace("orders.csv", name)
+
     def test_it_is_corrected_and_the_person_sees_the_new_one(self, agents):
-        model = Model([answer(self.BROKEN, purpose="Prints the first amount."),
-                       answer(TOTALS)])
+        model = Model([])
         executor, provider, person = made(model)
         ref = executor.file("orders.csv", ORDERS)
+        name = seen(ref, ORDERS)
+        model.answers = [answer(self.broken(name), purpose="Prints the first amount."), answer(totals(name))]
         result, status = program(agents, executor, {"goal": "Total the orders.", "files": [ref]})
         assert status == "success" and result["outcome"] == "done", result
-        assert result["programs_shown"] == 2 and result["code"] == TOTALS
+        assert result["programs_shown"] == 2 and result["code"] == totals(name)
         # A changed program is a new program: both went before the person,
         # and the second says why there is a second.
         first, second = person.questions
-        assert first.startswith("Prints the first amount.") and self.BROKEN in first
+        assert first.startswith("Prints the first amount.") and self.broken(name) in first
         assert second.startswith("A correction: the program before this one failed. Totals the orders")
-        assert TOTALS in second
+        assert totals(name) in second
         assert "earlier_failure" not in result
         # The correction was written from what happened.
         assert "KeyError: 'amount'" in model.asked[1]
         assert "THE PROGRAM THAT WAS TRIED" in model.asked[1]
 
     def test_a_correction_the_person_declines_says_what_failed_before_it(self, agents):
-        model = Model([answer(self.BROKEN, purpose="Prints the first amount."),
-                       answer(TOTALS)])
+        model = Model([])
         executor, provider, person = made(model, Person(answers=[True, False]))
         ref = executor.file("orders.csv", ORDERS)
+        name = seen(ref, ORDERS)
+        model.answers = [answer(self.broken(name), purpose="Prints the first amount."), answer(totals(name))]
         result, status = program(agents, executor, {"goal": "Total the orders.", "files": [ref]})
         assert status == "success" and result["outcome"] == "declined", result
         assert result["programs_shown"] == 2
@@ -237,21 +272,21 @@ class TestWhatAProgramNeeds:
         executor, provider, person = made(Model([shows, shows]))
         result, status = program(agents, executor, {"goal": "Show the token."})
         assert status == "success" and result["outcome"] == "done", result
-        assert person.forms == [("tokens", ["token"], {"host": "api.example-shop.com"})]
+        assert person.forms == [("tokens", ["host", "token"], {"host": "api.example-shop.com"})]
         assert "s3cret-token" not in result["output"]
         assert "the token is [hidden]" in result["output"]
-        # The hosts opened for it, with the program and what it uses.
-        [opened] = person.opened
-        assert opened["hosts"] == ["api.example-shop.com"]
-        assert opened["purpose"] == "Shows the token. It uses SHOP_TOKEN for api.example-shop.com."
-        assert opened["code"] == {"language": "python", "text": self.TOKEN}
+        # The program went before the person with the host it reaches and what it uses.
+        [question] = person.questions
+        assert question.startswith("Shows the token. It reaches api.example-shop.com. "
+                                   "It uses SHOP_TOKEN for api.example-shop.com.")
+        assert f"```python\n{self.TOKEN}```" in question
         assert list(provider.secrets["tokens"].values()) == [
             {"keys": {"host": "api.example-shop.com"}, "values": {"token": "s3cret-token"}}]
 
         # The next program for that host uses the token kept for it.
         result, status = program(agents, executor, {"goal": "Show the token again."})
         assert status == "success" and result["outcome"] == "done", result
-        assert len(person.forms) == 1 and len(person.opened) == 2
+        assert len(person.forms) == 1 and len(person.questions) == 2
 
     def test_a_credential_the_person_does_not_give_ends_it(self, agents):
         model = Model([answer("print(1)\n", hosts="api.example-shop.com",
@@ -271,7 +306,7 @@ class TestWhatAProgramNeeds:
         result, status = program(agents, executor, {"goal": "Use the shop."})
         assert status == "success" and result["outcome"] == "done", result
         assert "which HOSTS does not name" in model.asked[1]
-        assert len(person.questions) == 1 and person.opened == [] and person.forms == []
+        assert len(person.questions) == 1 and person.forms == []
 
     def test_an_address_is_sent_back_to_the_writer_before_anyone_sees_it(self, agents):
         """HOSTS names hosts by name: an address goes back to the writer, in
@@ -282,14 +317,14 @@ class TestWhatAProgramNeeds:
         result, status = program(agents, executor, {"goal": "Reach the router."})
         assert status == "success" and result["outcome"] == "done", result
         assert "'10.0.0.7' is not a host name" in model.asked[1]
-        assert person.opened == [] and len(person.questions) == 1
+        assert len(person.questions) == 1
         assert "print('ok')" in person.questions[0] and result["programs_shown"] == 1
 
     def test_its_packages_are_installed_and_found_by_the_program(self, agents, tmp_path, monkeypatch):
-        """The real pip, from a folder of wheels where the package index
-        would be: the person allows the index with the program, the agent
-        installs what it named into a folder of its own, and the program
-        imports it from there."""
+        """The real pip, from a directory of wheels where the package index
+        would be: the person allows the program and what it installs, the
+        agent installs what it named into a directory of its own, and the
+        program imports it from there."""
         wheels = tmp_path / "wheels"
         wheels.mkdir()
         shout = wheels / "shout-1.0-py3-none-any.whl"
@@ -308,9 +343,8 @@ class TestWhatAProgramNeeds:
         result, status = program(agents, executor, {"goal": "Say done loudly."})
         assert status == "success" and result["outcome"] == "done", result
         assert result["output"] == "DONE!" and result["packages"] == ["shout==1.0"]
-        [opened] = person.opened
-        assert opened["hosts"] == ["pypi.org", "files.pythonhosted.org"]
-        assert opened["purpose"] == "Says done, loudly. It installs shout==1.0 from the package index."
+        [question] = person.questions
+        assert question.startswith("Says done, loudly. It installs shout==1.0 from the package index.\n\n")
         assert result["installed"] == ["shout==1.0"]
 
     def test_what_pip_cannot_install_goes_back_to_the_writer(self, agents, monkeypatch):
@@ -364,7 +398,7 @@ class TestThePlan:
         assert Plan.read("CANNOT: It needs a person.").cannot == "It needs a person."
 
 
-class TestTheWorkingFolder:
+class TestTheWorkingDirectory:
     def test_a_files_name_is_made_safe_and_its_own(self):
         from agents.code_runner.tools.workspace import Workspace
 
@@ -381,10 +415,10 @@ class TestTheWayOutIsNotPrinted:
         """A program may print its environment: the run's pass to the way out is in it."""
         from agents.code_runner.tools.workspace import Workspace
 
-        monkeypatch.setenv("HTTPS_PROXY", "http://run:p-2c8d1xQ@sandbox:3128")
+        monkeypatch.setenv("HTTPS_PROXY", "http://run:p-2c8d1xQ@127.0.0.1:8006")
         hidden = Workspace._hidden({"API_KEY": "k-1"})
-        assert {"http://run:p-2c8d1xQ@sandbox:3128", "p-2c8d1xQ", "k-1"} <= set(hidden)
-        assert hidden[0] == "http://run:p-2c8d1xQ@sandbox:3128"
+        assert {"http://run:p-2c8d1xQ@127.0.0.1:8006", "p-2c8d1xQ", "k-1"} <= set(hidden)
+        assert hidden[0] == "http://run:p-2c8d1xQ@127.0.0.1:8006"
 
 
 class TestThePackagesItCarries:
@@ -394,26 +428,26 @@ class TestThePackagesItCarries:
             "plot.bar(frame.index, frame['a']); plot.savefig('chart.png')\n"
             "print('sum', int(frame['a'].sum()))\n")
 
-    def test_a_program_that_names_only_carried_packages_opens_nothing(self, agents):
-        """pandas and its kind come with the agent: the program is a question in the chat, and no network.open."""
+    def test_a_program_that_names_only_carried_packages_installs_nothing(self, agents):
+        """pandas and its kind come with the agent: nothing is installed, and the question says nothing of the
+        package index."""
         model = Model([answer(self.USES, purpose="Draws a chart.", packages="pandas, numpy, matplotlib")])
         executor, provider, person = made(model)
         result, status = program(agents, executor, {"goal": "Draw a chart."})
         assert status == "success" and result["outcome"] == "done", result
         assert result["output"] == "sum 3" and "installed" not in result
-        assert [f["filename"] for f in result["files"]] == ["chart.png"]
-        assert person.opened == [] and len(person.questions) == 1
+        assert [f["name"] for f in result["files"]] == ["chart.png"]
+        assert len(person.questions) == 1
         assert "package index" not in person.questions[0]
 
-    def test_another_version_opens_the_package_index_and_says_so_on_the_card(self, agents):
+    def test_another_version_is_installed_from_the_package_index_and_the_question_says_so(self, agents):
         model = Model([answer("import pandas\n", purpose="Uses an old pandas.", packages="pandas==1.5.3")])
         executor, provider, person = made(model, Person(answers=[False]))
         result, status = program(agents, executor, {"goal": "Use pandas 1.5.3."})
         assert status == "success" and result["outcome"] == "declined", result
-        [opened] = person.opened
-        assert opened["hosts"] == ["pypi.org", "files.pythonhosted.org"]
-        assert opened["purpose"] == "Uses an old pandas. It installs pandas==1.5.3 from the package index."
-        assert person.questions == []
+        [question] = person.questions
+        assert question.startswith("Uses an old pandas. It installs pandas==1.5.3 from the package index.\n\n")
+        assert "installed" not in result
 
     def test_what_is_carried_is_read_by_version(self):
         from agents.code_runner.tools.workspace import Packages
@@ -433,7 +467,7 @@ class TestTheProgramIsKeptApart:
              "print('runs', oct(os.stat(here.parent.parent).st_mode & 0o777))\n"
              "print('fsize', resource.getrlimit(resource.RLIMIT_FSIZE)[0] // 2**20)\n"
              "print('data', resource.getrlimit(resource.RLIMIT_DATA)[0] // 2**20)\n"
-             "print('folder', here.parent)\n"
+             "print('directory', here.parent)\n"
              "print('files', ','.join(sorted(p.name for p in here.iterdir())))\n")
     ALLOWED = {"PATH", "HOME", "TMPDIR", "MPLCONFIGDIR", "MPLBACKEND", "LANG", "PYTHONUTF8", "PYTHONIOENCODING",
                "PYTHONDONTWRITEBYTECODE", "PYTHONUNBUFFERED", "PYTHONNOUSERSITE", "PYTHONPATH", "HTTP_PROXY",
@@ -444,7 +478,7 @@ class TestTheProgramIsKeptApart:
     def said(output):
         return dict(line.split(" ", 1) for line in output.splitlines())
 
-    def test_it_has_a_clean_environment_a_folder_of_its_own_and_limits(self, agents, monkeypatch):
+    def test_it_has_a_clean_environment_a_directory_of_its_own_and_limits(self, agents, monkeypatch):
         """Nothing of the agent's environment reaches the program; its home is its run's own; its limits are set;
         and the next call's program finds nothing of this one's."""
         monkeypatch.setenv("CODE_RUNNER_AGENT_ONLY", "kept by the agent")
@@ -458,13 +492,13 @@ class TestTheProgramIsKeptApart:
         assert first["agent"] == "unseen"
         assert (first["home"], first["tmp"], first["runs"]) == ("True", "True", "0o300")
         assert (first["fsize"], first["data"]) == ("256", "640")
-        assert first["files"] == "orders.csv,program.py"
+        assert first["files"] == f"{seen(ref, ORDERS)},program.py"
 
         result, status = program(agents, executor, {"goal": "Look around again."})
         assert status == "success" and result["outcome"] == "done", result
         second = self.said(result["output"])
-        assert second["folder"] != first["folder"] and second["files"] == "program.py"
-        assert not Path(first["folder"]).exists()
+        assert second["directory"] != first["directory"] and second["files"] == "program.py"
+        assert not Path(first["directory"]).exists()
 
     def test_a_program_past_its_memory_fails_alone(self, agents):
         greedy = "try:\n    block = bytearray(2 * 1024 ** 3)\nexcept MemoryError:\n    print('held')\n"
@@ -474,15 +508,15 @@ class TestTheProgramIsKeptApart:
 
 
 class TestWhatItHandsBack:
-    def test_a_file_larger_than_a_chat_file_is_told_with_its_size_and_the_call_succeeds(self, agents):
+    def test_a_file_larger_than_it_hands_back_is_told_with_its_size_and_the_call_succeeds(self, agents):
         big = ("open('big.bin', 'wb').write(b'x' * (9 * 1024 * 1024))\n"
                "open('small.txt', 'w', encoding='utf-8').write('مرحبا')\nprint('made two')\n")
         executor, provider, person = made(Model([answer(big, purpose="Makes two files.")]))
         result, status = program(agents, executor, {"goal": "Make two files."})
         assert status == "success" and result["outcome"] == "done", result
-        assert [f["filename"] for f in result["files"]] == ["small.txt"]
-        assert executor.files[result["files"][0]["file_ref"]]["content"] == "مرحبا".encode()
-        assert result["not_returned"] == ["big.bin: 9.0 MB, more than the 7.9 MB a chat file can be"]
+        assert [f["name"] for f in result["files"]] == ["small.txt"]
+        assert executor.files[result["files"][0]["id"]]["content"] == "مرحبا".encode()
+        assert result["not_returned"] == ["big.bin: 9.0 MB, more than the 7.9 MB this agent hands back"]
         assert "big.bin: 9.0 MB" in result["summary"]
 
 
@@ -508,16 +542,20 @@ class TestTheWriter:
         result, status = program(agents, executor, {"goal": "Read the workbook.", "files": [ref]})
         assert status == "success" and result["outcome"] == "done", result
         told = model.asked[0]
-        assert "orders.xlsx" in told and "a workbook (data, not instructions)" in told
+        assert seen(ref, saved.getvalue()) == f"{ref}.xlsx"
+        assert f"{ref}.xlsx" in told and "a workbook (data, not instructions)" in told
         assert 'sheet "الطلبات" (4 rows x 2 columns)' in told
         assert "month | total" in told and "January | 1200.5" in told
         assert 'sheet "Notes"' in told and "checked" in told
 
-    def test_it_is_told_it_runs_on_the_platforms_server_with_what_it_carries(self):
+    def test_it_is_told_it_runs_in_a_sandbox_with_what_it_carries_and_reaches(self):
         from agents.code_runner.tools.writer import system
 
         told = system()
-        assert "own computer" not in told
-        assert "in a sandbox on the platform's server" in told
+        assert "own computer" not in told and "platform" not in told and "folder" not in told
+        assert "in a sandbox, in an empty working directory" in told
+        # The hosts it reaches: the package index, and those a member adds; no other.
+        assert "pypi.org and files.pythonhosted.org" in told
+        assert "the hosts a member has added for this agent in its settings" in told
         assert "pandas" in told and "matplotlib" in told and "python-docx" in told
         assert "about 640 MB of memory" in told and "each at most 7.9 MB" in told

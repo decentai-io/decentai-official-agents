@@ -1,4 +1,4 @@
-"""The Microsoft Teams agent (see manifest.yaml).
+"""The Microsoft Teams agent (see manifest.json).
 
 Reads a work or school account's chats and channels as text; sends a chat message, posts to a channel or replies
 in one only as a level-3 action that waits for the person, one POST each, recorded whatever its outcome; tells what

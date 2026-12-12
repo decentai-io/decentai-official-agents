@@ -1,0 +1,1826 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "documents",
+  "agent_name": "Documents",
+  "agent_version": "3.0.0",
+  "agent_description": "Reads the PDFs, Word files, PowerPoint decks, scans, photos and text attached, to the last page, and answers with page references and quoted evidence; reads scanned pages through the model; produces Word, PDF and PowerPoint files in Arabic or English; merges, splits and rotates PDFs and fills PDF forms. Use it when someone attached a document, deck, scan or photo, or wants one produced. Every function takes a file by its id. Start with read_inspect. Never say a document doesn't mention something you have not read, and quote with the page. Files are at most about 8 MB. Converting a Word file to PDF with its layout is not offered here (it needs a word processor): offer produce_pdf from its text instead, and say the layout will differ.",
+  "functions": [
+    {
+      "id": "read_inspect",
+      "name": "Inspect Document",
+      "description": "Start here. What a file is and what can be read from it: kind, how many pages (parts of about 5,000 characters for Word and text files, slides for a deck), the pages with no text layer (unreadable_pages) or little text over a picture (scanned_pages), characters, a Word file's headings, a text file's encoding, the pictures it holds; for a deck, every slide's title, the slides with charts, whether there are speaker notes.",
+      "level": 0,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_ref"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "kind",
+          "unit",
+          "pages",
+          "readable_pages",
+          "unreadable_pages",
+          "characters"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "docx",
+              "pptx",
+              "image",
+              "text",
+              "csv",
+              "markdown",
+              "unsupported"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "page",
+              "part",
+              "slide",
+              "picture"
+            ]
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "readable_pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "unreadable_pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "scanned_pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "characters": {
+            "type": "integer"
+          },
+          "headings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "encoding": {
+            "type": "string"
+          },
+          "pictures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "integer"
+                },
+                "count": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "titles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slide": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "chart_slides": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "has_notes": {
+            "type": "boolean"
+          },
+          "layouts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "problem": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "read_text",
+      "name": "Read Text",
+      "description": "The document's text page by page (part by part, slide by slide with tables, chart numbers and notes) from from_page, up to max_chars. When more remains, next_page (and next_char, inside a long page) says where to go on: follow them to the end, since every page can be reached; never say a document doesn't mention something you have not read. A page already read off its picture by an earlier call comes back marked from_picture.",
+      "level": 0,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_ref"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "from_page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "from_char": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "max_chars": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 60000,
+            "default": 20000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "unit",
+          "pages_total",
+          "pages",
+          "truncated",
+          "unreadable_pages"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "pages_total": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "integer"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "from_char": {
+                  "type": "integer"
+                },
+                "cut": {
+                  "type": "boolean"
+                },
+                "from_picture": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "next_page": {
+            "type": "integer"
+          },
+          "next_char": {
+            "type": "integer"
+          },
+          "unreadable_pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "scanned_pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "read_pictures",
+      "name": "Read Pictures",
+      "description": "What only a picture holds, read by the session's model: a scanned PDF page (rendered to an image), a photo or scan, a slide's pictures, a chart picture, a Word file's pictures. mode transcribe copies the text as written (Arabic included); describe says what a picture or chart shows, with only the values written on it. Up to count pages a call; next_pages says what is left. Everything is marked from_picture: its text was read off the picture by the model, so say so when you quote it. A refusal or a reading cut short is said per picture.",
+      "level": 0,
+      "timeout_seconds": 600,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_ref"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "pages": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "from_page": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8,
+            "default": 4
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "transcribe",
+              "describe"
+            ],
+            "default": "transcribe"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "unit",
+          "mode",
+          "pages_total",
+          "readings",
+          "refused",
+          "cut"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "pages_total": {
+            "type": "integer"
+          },
+          "readings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "integer"
+                },
+                "picture": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "from_picture": {
+                  "type": "boolean"
+                },
+                "refused": {
+                  "type": "boolean"
+                },
+                "cut": {
+                  "type": "boolean"
+                },
+                "problem": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "refused": {
+            "type": "integer"
+          },
+          "cut": {
+            "type": "integer"
+          },
+          "next_pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "read_extract",
+      "name": "Extract Fields",
+      "description": "Named fields read out of the whole document by the session's model, in windows of max_chars, each with the passage that states it, its page and its window. Code checks the quote against the page and the value against the quote. A field is found and verified (quote on the page, value in the quote), unverified (check it), not_stated (every page read, none states it) or not_read (with the pages that were not read: scanned pages without read_pictures, windows refused or cut, windows past max_windows): name those pages, and never call that field absent. If a window was refused or cut, say so. For a scanned document pass read_pictures true: scanned pages (up to 20) are read off their pictures first, and fields found there say from_picture. The extraction is recorded.",
+      "level": 1,
+      "timeout_seconds": 900,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_ref",
+          "fields"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "fields": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "hint": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              }
+            }
+          },
+          "max_chars": {
+            "type": "integer",
+            "minimum": 4000,
+            "maximum": 60000,
+            "default": 24000
+          },
+          "max_windows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "default": 10
+          },
+          "read_pictures": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "extract_ref",
+          "file_ref",
+          "fields",
+          "found",
+          "verified",
+          "missing",
+          "windows",
+          "whole_document_read",
+          "unread_pages"
+        ],
+        "properties": {
+          "extract_ref": {
+            "type": "string"
+          },
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "found": {
+            "type": "integer"
+          },
+          "verified": {
+            "type": "integer"
+          },
+          "missing": {
+            "type": "integer"
+          },
+          "whole_document_read": {
+            "type": "boolean"
+          },
+          "unread_pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "refused": {
+            "type": "boolean"
+          },
+          "cut": {
+            "type": "boolean"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "window": {
+                  "type": "integer"
+                },
+                "pages": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "read",
+                    "cut",
+                    "refused",
+                    "unanswered",
+                    "not_needed",
+                    "not_reached"
+                  ]
+                }
+              }
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "found": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "found",
+                    "unverified",
+                    "not_stated",
+                    "not_read"
+                  ]
+                },
+                "value": {
+                  "type": "string"
+                },
+                "quote": {
+                  "type": "string"
+                },
+                "page": {
+                  "type": "integer"
+                },
+                "window": {
+                  "type": "integer"
+                },
+                "window_pages": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "boolean"
+                },
+                "quote_in_text": {
+                  "type": "boolean"
+                },
+                "value_in_quote": {
+                  "type": "boolean"
+                },
+                "from_picture": {
+                  "type": "boolean"
+                },
+                "check": {
+                  "type": "string"
+                },
+                "unread_pages": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "compare_versions",
+      "name": "Compare Versions",
+      "description": "What changed between two documents, in code: each added, removed or changed passage with its page in each file. focus lists words (price, delivery, السعر…) whose passages are put first and counted. Unreadable pages in either file are named. Deterministic: use it before describing what changed.",
+      "level": 0,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_ref_a",
+          "file_ref_b"
+        ],
+        "properties": {
+          "file_ref_a": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "file_ref_b": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "focus": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          "max_changes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 60
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "identical",
+          "added",
+          "removed",
+          "changed",
+          "changes"
+        ],
+        "properties": {
+          "identical": {
+            "type": "boolean"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "added": {
+            "type": "integer"
+          },
+          "removed": {
+            "type": "integer"
+          },
+          "changed": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "focus_hits": {
+            "type": "integer"
+          },
+          "unreadable_a": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "unreadable_b": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "removed",
+                    "changed"
+                  ]
+                },
+                "page_a": {
+                  "type": "integer"
+                },
+                "page_b": {
+                  "type": "integer"
+                },
+                "before": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string"
+                },
+                "focus": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "produce_docx",
+      "name": "Produce Word Document",
+      "description": "A Word file from a title and sections, each with a heading, paragraphs, and optionally a table (table_columns, and table_rows as lists of cell strings). Arabic paragraphs are set right to left, and a mostly Arabic document's tables run from the right. Read back before it is handed over as this call's file; recorded. Give the content as data, never figures from memory: take them from a read or a stored result.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "filename",
+          "title",
+          "sections"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "sections": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 60,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "paragraphs": {
+                  "type": "array",
+                  "maxItems": 80,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 6000
+                  }
+                },
+                "table_columns": {
+                  "type": "array",
+                  "maxItems": 12,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                },
+                "table_rows": {
+                  "type": "array",
+                  "maxItems": 500,
+                  "items": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "output_ref",
+          "verified"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "output_ref": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "paragraphs": {
+            "type": "integer"
+          },
+          "right_to_left": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "produce_pdf",
+      "name": "Produce PDF",
+      "description": "A PDF from the same title and sections as produce_docx, in Noto fonts that cover Latin, Greek, Cyrillic and Arabic, with Arabic shaped and set right to left. A character no font covers is refused by name, never printed as \"?\". Read back (every letter must come back) and its pages counted; recorded. Give the content as data, never figures from memory: take them from a read or a stored result.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "filename",
+          "title",
+          "sections"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "sections": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 60,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "heading": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "paragraphs": {
+                  "type": "array",
+                  "maxItems": 80,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 6000
+                  }
+                },
+                "table_columns": {
+                  "type": "array",
+                  "maxItems": 12,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                },
+                "table_rows": {
+                  "type": "array",
+                  "maxItems": 500,
+                  "items": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "output_ref",
+          "verified",
+          "pages"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "output_ref": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "produce_pptx",
+      "name": "Produce Deck",
+      "description": "A 16:9 deck from a title and slides, each with bullets, optionally a table and speaker notes. Boxes are measured so nothing overlaps; a table too long for its slide continues on the next with its header repeated, and so do bullets that don't fit. template_ref (a file's id) builds it in a company template's design (its own slides left out). Read back, each slide checked for overlaps; recorded. Give the content as data, never figures from memory: take them from a read or a stored result.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "filename",
+          "title",
+          "slides"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "subtitle": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "template_ref": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "slides": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 60,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "bullets": {
+                  "type": "array",
+                  "maxItems": 30,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 600
+                  }
+                },
+                "notes": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "table_columns": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "string",
+                    "maxLength": 80
+                  }
+                },
+                "table_rows": {
+                  "type": "array",
+                  "maxItems": 300,
+                  "items": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "output_ref",
+          "verified",
+          "slides"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "output_ref": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "slides": {
+            "type": "integer"
+          },
+          "templated": {
+            "type": "boolean"
+          },
+          "continued_slides": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "layout_problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "produce_fill_template",
+      "name": "Fill Template",
+      "description": "A Word (.docx) or PowerPoint (.pptx) template, by its file id, with {{placeholders}} filled from values (placeholder name to text; Arabic names and values work), in the body, tables, headers, footers and speaker notes, into a new file. Placeholders left unfilled are listed: ask for them, nothing is invented. Read back; recorded.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "template_ref",
+          "filename",
+          "values"
+        ],
+        "properties": {
+          "template_ref": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "output_ref",
+          "filled",
+          "unfilled",
+          "verified"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "output_ref": {
+            "type": "string"
+          },
+          "filled": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unfilled": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unused": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pdf_merge",
+      "name": "Merge PDFs",
+      "description": "PDFs, by their file ids, joined into one, in the order given, their pages moved as they are, never retyped. Recorded.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_refs"
+        ],
+        "properties": {
+          "file_refs": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 20,
+            "items": {
+              "type": "string"
+            },
+            "description": "Files' ids, in the order to join them."
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "output_ref",
+          "pages",
+          "parts"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "output_ref": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "filename": {
+                  "type": "string"
+                },
+                "pages": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pdf_split",
+      "name": "Split PDF",
+      "description": "A PDF split into files: by ranges (each like \"1-3, 5\" becomes one file) or every N pages; at most 20 files. The pages are moved as they are. Each file is named in files, with its id. Recorded.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_ref"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "ranges": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "every": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "files",
+          "pages_total"
+        ],
+        "properties": {
+          "pages_total": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "file_ref": {
+                  "type": "string"
+                },
+                "filename": {
+                  "type": "string"
+                },
+                "output_ref": {
+                  "type": "string"
+                },
+                "pages": {
+                  "type": "integer"
+                },
+                "from_pages": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The files it handed over, each shared with the space."
+          }
+        }
+      }
+    },
+    {
+      "id": "pdf_rotate",
+      "name": "Rotate PDF Pages",
+      "description": "Pages of a PDF turned clockwise by 90, 180 or 270 degrees (pages like \"2, 4-6\"; all when left out), moved as they are. Recorded.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_ref",
+          "degrees"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "degrees": {
+            "type": "integer",
+            "enum": [
+              90,
+              180,
+              270,
+              -90
+            ]
+          },
+          "pages": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "output_ref",
+          "rotated_pages",
+          "degrees",
+          "pages"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "output_ref": {
+            "type": "string"
+          },
+          "rotated_pages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "degrees": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pdf_fields",
+      "name": "List PDF Form Fields",
+      "description": "The fillable fields of a PDF form (AcroForm): each field's name, type (text, checkbox, radio, choice, signature), current value, the options it takes, and whether it is required or read-only. Says when a form is XFA or has no fields. To fill a form, run it first, then ask for the values you don't have, then pdf_fill.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_ref"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "fields",
+          "count"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "required": {
+                  "type": "boolean"
+                },
+                "read_only": {
+                  "type": "boolean"
+                },
+                "max_length": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "pdf_fill",
+      "name": "Fill PDF Form",
+      "description": "A PDF form's fields filled from values (field name to text; true or false for a checkbox; one of the options for a radio or choice), into a new file. Every value is checked first, and nothing is written when one is wrong. Read back; the fields still empty are listed. Recorded. Run pdf_fields first, and ask for the values you don't have: never invent one.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_ref",
+          "values"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "values": {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "output_ref",
+          "filled",
+          "unfilled",
+          "verified"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "output_ref": {
+            "type": "string"
+          },
+          "filled": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unfilled": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "required_unfilled": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "records": {
+    "data": [
+      {
+        "id": "extract",
+        "name": "Extraction",
+        "description": "What was read out of which document, field by field, with its page and window.",
+        "fields": [
+          {
+            "id": "file_ref",
+            "type": "string",
+            "name": "Source File Id",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "filename",
+            "type": "string",
+            "name": "Filename",
+            "storage": "keys"
+          },
+          {
+            "id": "found",
+            "type": "number",
+            "name": "Found",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "verified",
+            "type": "number",
+            "name": "Verified",
+            "storage": "keys"
+          },
+          {
+            "id": "missing",
+            "type": "number",
+            "name": "Missing",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "fields",
+            "type": "string",
+            "name": "Fields Asked",
+            "storage": "values"
+          },
+          {
+            "id": "result",
+            "type": "object",
+            "name": "Result"
+          }
+        ]
+      },
+      {
+        "id": "output",
+        "name": "Produced File",
+        "description": "A file this agent produced, how, and what it was made from.",
+        "fields": [
+          {
+            "id": "kind",
+            "type": "select",
+            "name": "Kind",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "docx",
+              "pdf",
+              "pptx"
+            ]
+          },
+          {
+            "id": "filename",
+            "type": "string",
+            "name": "Filename",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "operation",
+            "type": "select",
+            "name": "Operation",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "produce",
+              "fill",
+              "merge",
+              "split",
+              "rotate",
+              "form"
+            ]
+          },
+          {
+            "id": "purpose",
+            "type": "string",
+            "name": "Purpose",
+            "storage": "values"
+          },
+          {
+            "id": "pages",
+            "type": "number",
+            "name": "Pages or Slides",
+            "storage": "keys"
+          },
+          {
+            "id": "made_from",
+            "type": "string",
+            "name": "Made From",
+            "storage": "values"
+          }
+        ]
+      }
+    ]
+  }
+}

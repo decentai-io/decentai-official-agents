@@ -1,4 +1,4 @@
-"""The Applications agent (see manifest.yaml).
+"""The Applications agent (see manifest.json).
 
 A guided application: the form owns the sequence of steps, every answer
 and document is checked as it arrives, the application is a record the

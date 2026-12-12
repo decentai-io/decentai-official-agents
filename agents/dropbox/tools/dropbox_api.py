@@ -127,10 +127,10 @@ class Dropbox(Http):
         if status == 401:
             if "missing_scope" in text:
                 return HttpError("scope", f"Dropbox refused {said}: the account was connected without a permission "
-                                          f"this needs ({words}). Reconnect it from the agent's Credentials.",
+                                          f"this needs ({words}). A member reconnects it in the space's secrets.",
                                  status, body)
-            return HttpError("auth", f"The Dropbox connection has expired or was revoked: reconnect the account from "
-                                     f"the agent's Credentials. ({words})", status, body)
+            return HttpError("auth", f"The Dropbox connection has expired or was revoked: a member reconnects the "
+                                     f"account in the space's secrets. ({words})", status, body)
         kind = kind_of(text, status) if text else {400: "invalid", 403: "denied", 404: "not_found"}.get(status, "http")
         if kind == "not_found":
             return HttpError(kind, f"Dropbox has no such file or folder ({said}: {words}).", status, body)
@@ -198,13 +198,13 @@ class Dropbox(Http):
                 told = int(response.headers.get("Content-Length") or 0)
                 if told > most:
                     raise HttpError("too_large", f"{what} is {human_size(told)}; at most {human_size(most)} can be "
-                                                 f"brought into the chat.")
+                                                 f"handed over as a file.")
                 held = bytearray()
                 for piece in response.iter_content(64 * 1024):
                     held += piece
                     if len(held) > most:
                         raise HttpError("too_large", f"{what} is more than {human_size(most)}, the most that can be "
-                                                     f"brought into the chat.")
+                                                     f"handed over as a file.")
                 return result, bytes(held)
 
         waited = 0.0
@@ -318,7 +318,7 @@ class Dropbox(Http):
         return await self.rpc("sharing/get_shared_link_metadata", {"url": url})
 
     async def temporary_link(self, item: str) -> str:
-        """A direct download link Dropbox keeps for four hours: the way out for a file too large for the chat."""
+        """A direct download link Dropbox keeps for four hours: the way out for a file too large to hand over."""
         try:
             return str((await self.rpc("files/get_temporary_link", {"path": address(item)})).get("link") or "")
         except HttpError:
@@ -381,8 +381,8 @@ class Dropbox(Http):
 
     # -- writes --------------------------------------------------------------------------------------------------
     async def upload(self, path: str, raw: bytes, on_conflict: str) -> Dict[str, Any]:
-        """One request: Dropbox takes up to 150 MB this way, and a chat file is far less. "rename" is Dropbox's own
-        autorename, done on its side."""
+        """One request: Dropbox takes up to 150 MB this way, and a file handed over is far less. "rename" is Dropbox's
+        own autorename, done on its side."""
         return await self.content_up("files/upload", {
             "path": path, "mode": "overwrite" if on_conflict == "replace" else "add",
             "autorename": on_conflict == "rename", "mute": False, "strict_conflict": False}, raw)

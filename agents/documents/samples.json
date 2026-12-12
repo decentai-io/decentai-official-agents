@@ -1,0 +1,34 @@
+{
+  "story": "Sidra Office Supplies — a lease and its Arabic summary, a proposal in two versions, an invoice and its scan, a deck.",
+  "files": [
+    {
+      "ref": "lease",
+      "path": "samples/riverside-office-lease.pdf"
+    },
+    {
+      "ref": "lease_summary_ar",
+      "path": "samples/lease-summary-ar.md"
+    },
+    {
+      "ref": "proposal_v1",
+      "path": "samples/harbourline-proposal-v1.md"
+    },
+    {
+      "ref": "proposal_v2",
+      "path": "samples/harbourline-proposal-v2.md"
+    },
+    {
+      "ref": "invoice",
+      "path": "samples/invoice-INV-1043.pdf"
+    },
+    {
+      "ref": "invoice_scan",
+      "path": "samples/invoice-INV-1043-scan.png"
+    },
+    {
+      "ref": "review",
+      "path": "samples/sidra-q3-review.pptx"
+    }
+  ],
+  "records": []
+}

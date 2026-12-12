@@ -98,12 +98,12 @@ class Clients:
 
 
 async def connect(call: Any, ask: bool = True, wanted: Any = None) -> tuple[Clients | None, str]:
-    """The clients over the account named by ``account`` (or ``wanted``), or None and why. A function that changes
-    nothing asks nobody to connect one (``ask`` False) and points at account_connect instead."""
+    """The clients over the account named by ``account`` (or ``wanted``), or None and why. With none connected, a
+    function that changes nothing (``ask`` False) says that a member connects one in the space's secrets."""
     secret, why = await account(call, "google", wanted, ask, "Google")
     if secret is None:
         if not ask and "No Google account is connected" in why:
-            why += " Connect one with account_connect, or from the agent's Credentials."
+            why += " A member connects one in the space's secrets, and then asks again."
         return None, why
     return Clients(secret), ""
 

@@ -1,4 +1,4 @@
-"""The Connection Check agent (see manifest.yaml).
+"""The Connection Check agent (see manifest.json).
 
 Stateless, and it keeps nothing: every call opens connections from
 where this agent runs, closes them, and says what happened. Nothing is

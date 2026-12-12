@@ -65,7 +65,7 @@ def over(secret: dict[str, Any], api: str) -> Google:
 
 
 def refused_resource(failed: ResourceDenied) -> Refused:
-    return Refused(f"The platform refused: {failed}", failed.code or "refused")
+    return Refused(f"The runtime refused: {failed}", failed.code or "refused")
 
 
 # -- zones and times ---------------------------------------------------------------------------------------------
@@ -78,7 +78,7 @@ def zone_named(name: str) -> ZoneInfo:
 
 
 async def calendar_zone(agent: Any, google: Google, calendar_id: str, wanted: str = "") -> tuple[ZoneInfo, str]:
-    """The zone asked for, else the calendar's own: read from Google once per chat for each calendar."""
+    """The zone asked for, else the calendar's own: read from Google once per run for each calendar."""
     wanted = str(wanted or "").strip()
     if wanted:
         return zone_named(wanted), wanted

@@ -82,14 +82,11 @@ class TestThePackage:
         assert probe(agent) == []
 
     def test_its_levels_are_honest(self, agents):
-        """Nothing here leaves the platform. The workbook only hands a file to the chat: a read (1.0.0 said 2). A
-        function that deletes a record is at least record.delete's level, 2 (1.0.0 said 1)."""
+        """Nothing here leaves the space. The workbook only hands a file over: a read (1.0.0 said 2). The functions
+        that delete a record are level 2 (1.0.0 said 1)."""
         levels = {f["id"]: f["level"] for f in agents["timesheets"].manifest["functions"]}
         assert {name for name, level in levels.items() if level >= 2} == {"entries_remove", "projects_remove_rule"}
         assert levels["weeks_workbook"] == 0
-        for function in agents["timesheets"].manifest["functions"]:
-            if any(c.startswith("record.delete:") for c in function.get("calls") or []):
-                assert function["level"] >= 2, function["id"]
 
 
 class TestProjects:
@@ -223,7 +220,7 @@ class TestTheWeek:
         made = ok(agents, ex, "weeks_workbook", {"week": WEEK}, chat_level=0)
         assert (made["filename"], made["total"], made["verified"]) == ("timesheet-2026-W37.xlsx", "27.00", True)
         assert made["cells_checked"] > 40
-        raw = ex.files[made["file_ref"]]["content"]
+        raw = ex.files[made["file_id"]]["content"]
         wb = load_workbook(io.BytesIO(raw))
         assert wb.sheetnames == ["Timesheet", "Entries"]
         grid = list(wb["Timesheet"].iter_rows(values_only=True))
@@ -287,7 +284,7 @@ class TestTheWorkbookIsCheckedByItsCells:
             meeting("eva", "Harbourline — مراجعة التصميم", 8, "09:00", "10:30")]})
         made = ok(agents, ex, "weeks_workbook", {"week": WEEK}, chat_level=0)
         assert made["verified"] is True
-        wb = load_workbook(io.BytesIO(ex.files[made["file_ref"]]["content"]))
+        wb = load_workbook(io.BytesIO(ex.files[made["file_id"]]["content"]))
         sheet = wb["Entries"]
         notes = {sheet.cell(row=n, column=4).value: sheet.cell(row=n, column=4).data_type
                  for n in range(2, sheet.max_row + 1)}
@@ -336,8 +333,9 @@ class TestTimer:
         timer.update({"status": "stopped", "stopped_at": timer["started_at"]})
         finished = ok(agents, ex, "timer_stop", {})
         assert finished["timer_ref"] == started["timer_ref"] and len(provider.data["entry"]) == 1
-        # And once more, after the entry was made but before the timer named it.
-        timer.pop("entry_ref")
+        # And once more, after the entry was made but before the timer named it. A record is written back whole: its
+        # keys are read again.
+        provider.data["timer"][started["timer_ref"]]["keys"].pop("entry_ref")
         again = ok(agents, ex, "timer_stop", {})
         assert again["already"] is True and len(provider.data["entry"]) == 1
 
@@ -370,10 +368,10 @@ class TestTimer:
 
 
 class TestGapsCheck:
-    def test_it_is_a_schedulable_read_with_no_model(self, agents):
+    def test_it_is_a_read_for_a_schedule(self, agents):
+        """A check put on a schedule runs unattended: it only reads, and its description says it is for one."""
         function = agents["timesheets"].function("weeks_gaps")
-        assert function["schedulable"] is True and function["level"] <= 1
-        assert "model" not in function["calls"]
+        assert function["level"] == 0 and "schedule" in function["description"]
 
     def test_gaps_follow_the_working_week(self, agents):
         ex, _ = make()

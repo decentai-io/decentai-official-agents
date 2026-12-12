@@ -55,17 +55,22 @@ class TestThePackage:
         assert probe(agents["outlook"]) == []
 
     def test_the_manifest_keeps_the_briefs_bounds(self, agents):
+        """The guidance lives in the descriptions now: each at most 1,024 characters, and the places to start named."""
         manifest = agents["outlook"].manifest
-        assert manifest["agent"]["version"] == "2.0.1"
+        assert manifest["agent_version"] == "3.0.0"
         assert 30 <= len(manifest["functions"]) <= 45
-        assert len(manifest["agent"]["instructions"]) <= 4000 and len(manifest["agent"]["examples"]) <= 6
-        for start in ("mail_list", "mail_find", "mail_thread", "calendar_list", "tasks_list"):
-            assert start in manifest["agent"]["instructions"]
+        assert len(manifest["agent_description"]) <= 1024
+        assert all(len(f["description"]) <= 1024 for f in manifest["functions"])
+        described = {f["id"]: f["description"] for f in manifest["functions"]}
+        for start in ("mail_list", "calendar_list", "tasks_list"):
+            assert "Start here" in described[start], start
+        assert "mail_thread" in described["mail_find"] and "mail_list" in described["mail_find"]
+        assert "never invent" in manifest["agent_description"]
 
     def test_the_secret_is_the_shared_microsoft_block(self, agents):
-        [secret] = agents["outlook"].manifest["resources"]["secrets"]
+        [secret] = agents["outlook"].manifest["records"]["secrets"]
         assert "MailboxSettings.Read" in secret["oauth"]["scopes"]
-        assert secret["binding"] == {"cardinality": "many", "required": True}
+        assert "platform" not in secret["description"]
 
     def test_levels_follow_the_agreed_rule(self, agents):
         levels = {f["id"]: f["level"] for f in agents["outlook"].manifest["functions"]}
@@ -75,17 +80,18 @@ class TestThePackage:
         assert all(levels[k] == 2 for k in ("draft_compose", "draft_reply", "mail_mark", "mail_archive",
                                             "tasks_create", "tasks_complete"))
 
-    def test_schedulable_checks_are_quiet_and_low(self, agents):
-        for function in agents["outlook"].manifest["functions"]:
-            if function.get("schedulable"):
-                assert function["level"] <= 1 and "model" not in function["calls"], function["id"]
-                assert not any(c.startswith("record.create:microsoft") for c in function["calls"])
-        assert {f["id"] for f in agents["outlook"].manifest["functions"] if f.get("schedulable")} == {
-            "watch_check", "watch_new_mail", "watch_task_changes"}
+    def test_the_checks_for_a_schedule_are_low_and_say_so(self, agents):
+        """A check put on a schedule runs unattended: it is low, and its description says it is safe to schedule."""
+        functions = {f["id"]: f for f in agents["outlook"].manifest["functions"]}
+        for check in ("watch_check", "watch_new_mail", "watch_task_changes"):
+            assert functions[check]["level"] <= 1 and "schedule" in functions[check]["description"], check
+        for start, check in (("watch_reply", "watch_check"), ("watch_inbox", "watch_new_mail"),
+                             ("watch_tasks", "watch_task_changes")):
+            assert check in functions[start]["description"] and "once" in functions[start]["description"]
 
     def test_mail_content_is_kept_in_values(self, agents):
-        draft = next(d for d in agents["outlook"].manifest["resources"]["data"] if d["id"] == "draft")
-        keys = {f["name"] for f in draft["fields"] if f["storage"] == "keys"}
+        draft = next(d for d in agents["outlook"].manifest["records"]["data"] if d["id"] == "draft")
+        keys = {f["id"] for f in draft["fields"] if f.get("storage", "values") == "keys"}
         assert not keys & {"to", "subject", "body", "content"}
 
 
@@ -115,9 +121,9 @@ class TestTheAccount:
     def test_an_expired_token_says_reconnect_and_writes_nothing(self, agents, graph):
         ex, provider = chat(graph, token="expired")
         result, status = invoke(agents, ex, "mail_find", {"query": "chairs"})
-        assert status == "error" and result["kind"] == "auth" and "reconnect" in result["error"]
+        assert status == "error" and "reconnect" in result["error"]
         result, status = invoke(agents, ex, "draft_compose", {"to": CUSTOMER, "subject": "x", "body": "y"})
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnect" in result["error"]
         assert provider.data == {}
 
     def test_no_credential_is_a_plain_answer(self, agents):
@@ -206,7 +212,8 @@ class TestReading:
         [pdf] = thread["attachments"]
         result = ok(agents, ex, "mail_save_attachment", {"message_id": pdf["message_id"],
                                                          "attachment_id": pdf["attachment_id"]}, chat_level=0)
-        assert ex.files[result["file_ref"]]["content"] == QUOTE_PDF and result["filename"] == "Q-2041.pdf"
+        assert ex.files[result["file_id"]]["content"] == QUOTE_PDF and result["filename"] == "Q-2041.pdf"
+        assert result["files"] == [{"id": result["file_id"], "name": "Q-2041.pdf"}]
 
     def test_an_attached_message_comes_as_eml_and_a_link_is_named(self, agents, graph):
         ex, _ = chat(graph)
@@ -216,14 +223,14 @@ class TestReading:
         saved = ok(agents, ex, "mail_save_attachment", {"message_id": message_id, "attachment_id": item})
         assert saved["filename"] == "Earlier mail.eml" and saved["kind"] == "item"
         result, status = invoke(agents, ex, "mail_save_attachment", {"message_id": message_id, "attachment_id": link})
-        assert status == "error" and result["kind"] == "unsupported" and "outlook.office365.com" in result["error"]
+        assert status == "error" and "cloud storage" in result["error"] and "outlook.office365.com" in result["error"]
 
     def test_an_attachment_over_the_chat_limit_is_refused_before_download(self, agents, graph):
         ex, _ = chat(graph)
         message_id = graph.add_message("t-y", SUPPLIER, GraphStub.WORK, "Video", "x", "Tue, 08 Sep 2026 10:00:00 +0400")
         big = graph.add_attachment(message_id, "walkthrough.mp4", "video/mp4", b"x", size=9 * 1024 * 1024)
         result, status = invoke(agents, ex, "mail_save_attachment", {"message_id": message_id, "attachment_id": big})
-        assert status == "error" and result["kind"] == "too_large" and "9.0 MB" in result["error"]
+        assert status == "error" and "9.0 MB" in result["error"] and "at most" in result["error"]
         assert not [r for r in graph.requests if r["path"].endswith("$value")]
 
     def test_find_searches_alone_and_waits_out_a_busy_service(self, agents, graph):
@@ -264,7 +271,7 @@ class TestReading:
         ok(agents, ex, "mail_archive", {"message_ids": ids[:1]})
         assert graph.messages[ids[0]]["parentFolderId"] == "FOLDER-archive="
         result, status = invoke(agents, ex, "mail_move", {"message_ids": ids[:1], "folder": "Nowhere"})
-        assert status == "error" and result["kind"] == "not_found" and "Clients/Harbourline" in result["error"]
+        assert status == "error" and "Clients/Harbourline" in result["error"]
 
 
 class TestDrafting:
@@ -304,12 +311,13 @@ class TestDrafting:
         names = [a["name"] for a in graph.attachments_of(result["outlook_draft_id"])]
         assert "Q-2041.pdf" in names and result["subject"].startswith("FW:")
 
-    def test_chat_files_are_attached_small_whole_large_in_pieces(self, agents, graph):
-        """Seen (Gmail, the same need here): files could not be attached at all."""
+    def test_files_are_attached_small_whole_large_in_pieces(self, agents, graph):
+        """Seen (Gmail, the same need here): files could not be attached at all. A file is given by its id, with
+        the name it is attached under."""
         ex, _ = chat(graph)
-        small = ex.file("عرض السعر.pdf", b"%PDF small")
+        small = {"id": ex.file("عرض السعر.pdf", b"%PDF small"), "name": "عرض السعر.pdf"}
         large_bytes = bytes(range(256)) * (5 * 1024 * 1024 // 256)
-        large = ex.file("drawings.pdf", large_bytes)
+        large = {"id": ex.file("drawings.pdf", large_bytes), "name": "drawings.pdf"}
         result = ok(agents, ex, "draft_compose", {"to": CUSTOMER, "subject": "Drawings", "body": "Attached.",
                                                   "files": [small, large]})
         assert [(a["filename"], a["how"]) for a in result["attached"]] == [("عرض السعر.pdf", "attached"),
@@ -322,9 +330,14 @@ class TestDrafting:
     def test_files_are_attached_to_a_prepared_draft(self, agents, graph):
         ex, provider = chat(graph)
         drafted = ok(agents, ex, "draft_compose", {"to": CUSTOMER, "subject": "Hi", "body": "Body."})
-        ok(agents, ex, "draft_attach", {"draft_ref": drafted["draft_ref"], "files": [ex.file("a.txt", "hello")]})
+        ok(agents, ex, "draft_attach", {"draft_ref": drafted["draft_ref"],
+                                        "files": [{"id": ex.file("a.txt", "hello"), "name": "a.txt"}]})
         assert [a["name"] for a in graph.attachments_of(drafted["outlook_draft_id"])] == ["a.txt"]
         assert provider.data["draft"][drafted["draft_ref"]]["values"]["content"]["files"] == ["a.txt"]
+        # A file given by its id alone comes with no name: it is named by its id and what its bytes are.
+        bare = ex.file("notes.pdf", b"%PDF notes")
+        ok(agents, ex, "draft_attach", {"draft_ref": drafted["draft_ref"], "files": [bare]})
+        assert [a["name"] for a in graph.attachments_of(drafted["outlook_draft_id"])] == ["a.txt", f"{bare}.pdf"]
 
     def test_sending_needs_approval_and_is_confirmed_by_outlook(self, agents, graph):
         ex, provider = chat(graph)
@@ -342,11 +355,11 @@ class TestDrafting:
         drafted = ok(agents, ex, "draft_compose", {"to": CUSTOMER, "subject": "Hello", "body": "Body."})
         graph.drop_send = True
         result, status = invoke(agents, ex, "draft_send", {"draft_ref": drafted["draft_ref"]})
-        assert status == "error" and result["kind"] == "unknown"
+        assert status == "error" and "unknown" in result["error"]
         assert graph.sends == [drafted["outlook_draft_id"]]
         graph.drop_send = False
         result, status = invoke(agents, ex, "draft_send", {"draft_ref": drafted["draft_ref"]})
-        assert status == "error" and result["kind"] == "unknown" and len(graph.sends) == 1
+        assert status == "error" and "unknown" in result["error"] and len(graph.sends) == 1
 
     def test_a_discarded_draft_is_gone(self, agents, graph):
         ex, _ = chat(graph)
@@ -460,7 +473,7 @@ class TestCalendar:
         result, status = invoke(agents, ex, "calendar_invite", {
             "subject": "Call", "start": "2026-11-29T10:00", "duration_minutes": 30, "attendees": [CUSTOMER],
             "teams": True})
-        assert status == "error" and result["kind"] == "unsupported" and "work or school" in result["error"]
+        assert status == "error" and "work or school" in result["error"]
         assert len(calendar.events) == before
 
     def test_a_new_start_moves_the_end_with_it(self, agents, calendar):
@@ -645,7 +658,7 @@ class TestWatches:
         assert len(ok(agents, ex, "watches_list")["watches"]) == 2
         assert ok(agents, ex, "watch_check")["checked"] == 0
         result, status = invoke(agents, ex, "watches_close", {"watch_ref": "data_999"})
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "no watch data_999" in result["error"]
 
 
 class TestBusyService:

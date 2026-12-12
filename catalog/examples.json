@@ -1,253 +1,26 @@
 {
-  "schema": 3,
-  "catalog": {
-    "id": "decentai_examples",
-    "name": "DecentAI Agent Examples"
-  },
+  "schema": "decentai-v1",
   "agents": [
     {
       "manifest": {
-        "schema": 3,
-        "agent": {
-          "id": "applications",
-          "name": "Applications",
-          "version": "1.1.0",
-          "description": "A guided application: the questions asked one at a time, each answer and document checked as it arrives, the whole kept until it is submitted on your word. Forms are files this agent carries.\n",
-          "instructions": "Use this agent when the user wants to submit, continue or check an application on one of the forms it carries (forms_list). Start one with applications_start, then drive it with applications_step, which asks the person the next question itself — as a card with choices, or an attach button for a document — checks the answer, records it, and reports what came of it; call it again until it says done. If the person already gave an answer in the chat, record it with applications_answer (or a file with applications_attach) instead of asking again. Never invent an answer, a date or a document; a problem the agent reports is for the person to fix. When applications_step comes back declined, the person chose not to answer: stop and say so, don't ask again. Changing an earlier answer can reopen a later one (reopened says which and why): ask it again. applications_review shows the whole application and what is still missing; applications_submit is the person's own final step — never call it before review says ready. Submitting records the application here and sends it nowhere: say so.\n",
-          "examples": [
-            {
-              "title": "Start an application",
-              "prompt": "I need to submit a travel authorization for a client visit to Riyadh next month."
-            },
-            {
-              "title": "Continue where I left off",
-              "prompt": "Continue my travel authorization — what is still missing?"
-            },
-            {
-              "title": "Request equipment",
-              "prompt": "Request a laptop for the new hire starting in October."
-            }
-          ],
-          "tags": [
-            "forms",
-            "intake",
-            "requests",
-            "productivity"
-          ]
-        },
-        "network": {
-          "hosts": []
-        },
-        "resources": {
-          "data": [
-            {
-              "id": "application",
-              "label": "Application",
-              "description": "One application on one form: where it stands, and the reference it received when submitted. Its answers and documents are records of their own.\n",
-              "binding": {
-                "cardinality": "many",
-                "required": false
-              },
-              "fields": [
-                {
-                  "name": "form",
-                  "label": "Form",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "title",
-                  "label": "Title",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "status",
-                  "label": "Status",
-                  "type": "select",
-                  "storage": "keys",
-                  "required": true,
-                  "options": [
-                    "draft",
-                    "submitted",
-                    "withdrawn"
-                  ]
-                },
-                {
-                  "name": "progress",
-                  "label": "Progress",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": false
-                },
-                {
-                  "name": "reference",
-                  "label": "Reference",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": false
-                },
-                {
-                  "name": "submitted_at",
-                  "label": "Submitted At",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": false
-                }
-              ]
-            },
-            {
-              "id": "answer",
-              "label": "Answer",
-              "description": "One answer on one application — the step it answers and the value as checked. The value is the person's data (a name, an employee number, a date), kept encrypted in values.\n",
-              "binding": {
-                "cardinality": "many",
-                "required": false
-              },
-              "fields": [
-                {
-                  "name": "application",
-                  "label": "Application",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "field",
-                  "label": "Step",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "label",
-                  "label": "Question",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "value",
-                  "label": "Answer",
-                  "type": "string",
-                  "storage": "values",
-                  "required": false
-                },
-                {
-                  "name": "skipped",
-                  "label": "Skipped",
-                  "type": "select",
-                  "storage": "keys",
-                  "required": true,
-                  "options": [
-                    "no",
-                    "yes"
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "attachment",
-              "label": "Attached Document",
-              "description": "One document on one application — the step it answers, the document kept, what was checked, and what the model read from it (verified on the page, confirmed by the person, assumed or missing, field by field). The filename and what was read are the person's data, kept encrypted in values.\n",
-              "binding": {
-                "cardinality": "many",
-                "required": false
-              },
-              "fields": [
-                {
-                  "name": "application",
-                  "label": "Application",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "field",
-                  "label": "Step",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "label",
-                  "label": "Question",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "file_ref",
-                  "label": "File",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "filename",
-                  "label": "Filename",
-                  "type": "string",
-                  "storage": "values",
-                  "required": true
-                },
-                {
-                  "name": "type",
-                  "label": "Type",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "size",
-                  "label": "Size",
-                  "type": "number",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "pages",
-                  "label": "Pages",
-                  "type": "number",
-                  "storage": "keys",
-                  "required": false
-                },
-                {
-                  "name": "read",
-                  "label": "Read",
-                  "type": "string",
-                  "storage": "values",
-                  "required": false
-                }
-              ]
-            }
-          ],
-          "files": [
-            {
-              "id": "document",
-              "label": "Attached Document",
-              "description": "A document attached to an application — a photo or a PDF — kept with it once it was accepted.",
-              "binding": {
-                "cardinality": "many",
-                "required": false
-              },
-              "constraints": {
-                "mime_types": [
-                  "application/pdf",
-                  "image/png",
-                  "image/jpeg"
-                ],
-                "max_size_mb": 8
-              }
-            }
-          ]
-        },
+        "schema": "decentai-v1",
+        "sandbox_bases": [
+          "python-3.14"
+        ],
+        "start_command": [
+          "python3",
+          "-I",
+          "/app/start.py"
+        ],
+        "agent_id": "applications",
+        "agent_name": "Applications",
+        "agent_version": "2.0.0",
+        "agent_description": "A guided application: the questions asked one at a time, each answer and document checked as it arrives, the whole kept until it is submitted on the person's word. Forms are files this agent carries. Use it when someone wants to submit, continue or check an application on one of its forms (forms_list). Never invent an answer, a date or a document; a problem the agent reports is for the person to fix. Submitting records the application here and sends it nowhere: say so.",
         "functions": [
           {
             "id": "forms_list",
             "name": "List Forms",
-            "description": "The forms available: id, title, what each is for, and its steps in order with their kinds.\n",
+            "description": "The forms available: id, title, what each is for, and its steps in order with their kinds.",
             "level": 0,
             "timeout_seconds": 15,
             "inputs": {
@@ -283,6 +56,21 @@
                       }
                     }
                   }
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -293,9 +81,6 @@
             "description": "The person's applications, with their form, status and progress.",
             "level": 0,
             "timeout_seconds": 15,
-            "calls": [
-              "record.list:application"
-            ],
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -341,6 +126,21 @@
                       }
                     }
                   }
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -348,12 +148,9 @@
           {
             "id": "applications_start",
             "name": "Start An Application",
-            "description": "Start an application on a form (by form id, from forms_list). Returns the record and the first step to ask.\n",
+            "description": "Start an application on a form (by form id, from forms_list). Returns the record and the first step to ask. Then drive it with applications_step, called again until it says done.",
             "level": 1,
             "timeout_seconds": 15,
-            "calls": [
-              "record.create:application"
-            ],
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -383,6 +180,21 @@
                 },
                 "next": {
                   "type": "object"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -390,16 +202,9 @@
           {
             "id": "applications_next",
             "name": "Next Step",
-            "description": "What to ask next: the first step without an answer — its field, label, kind, choices and whether it is required — with how many remain. done is true when nothing is left to ask.\n",
+            "description": "What to ask next: the first step without an answer — its field, label, kind, choices and whether it is required — with how many remain. done is true when nothing is left to ask.",
             "level": 0,
             "timeout_seconds": 15,
-            "calls": [
-              "record.read:application",
-              "record.list:answer",
-              "record.read:answer",
-              "record.list:attachment",
-              "record.read:attachment"
-            ],
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -427,6 +232,21 @@
                 },
                 "step": {
                   "type": "object"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -434,19 +254,9 @@
           {
             "id": "applications_answer",
             "name": "Record An Answer",
-            "description": "Record the person's answer to one step, checked against the form: a date must be YYYY-MM-DD and obey the form's date rules, a number its bounds, a choice one of those offered. An empty value skips an optional step. Refused answers come back with their problems and nothing recorded. A changed answer runs again every rule that reads it: a later answer or document it breaks is reopened (listed in reopened, with why) and asked again.\n",
+            "description": "Record the person's answer to one step, checked against the form: a date must be YYYY-MM-DD and obey the form's date rules, a number its bounds, a choice one of those offered. An empty value skips an optional step. Use it when the person already gave the answer in the conversation, instead of asking again. Refused answers come back with their problems and nothing recorded. A changed answer runs again every rule that reads it: a later answer or document it breaks is reopened (listed in reopened, with why); ask it again.",
             "level": 1,
             "timeout_seconds": 15,
-            "calls": [
-              "record.read:application",
-              "record.update:application",
-              "record.list:answer",
-              "record.read:answer",
-              "record.create:answer",
-              "record.update:answer",
-              "record.list:attachment",
-              "record.read:attachment"
-            ],
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -495,6 +305,21 @@
                 },
                 "next": {
                   "type": "object"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -502,23 +327,9 @@
           {
             "id": "applications_attach",
             "name": "Attach A Document",
-            "description": "Attach a document to a document step: checked for type and size, a PDF for its pages and text, and — where the form says what to read from it — read by the model and held to the form's rules. What was read comes back marked verified (found on the page's text) or assumed (a reading the text could not confirm, or a photo). A rule decides only on a verified value: an assumed date is put to the person to confirm, and refused if they don't. Once accepted, the document is kept with the application.\n",
+            "description": "Attach a document, by its file id, to a document step: use it for a file the person already attached, instead of asking again. Checked for type and size, a PDF for its pages and text, and, where the form says what to read from it, read by the model and held to the form's rules. What was read comes back marked verified (found in the page's text) or assumed (a reading the text could not confirm, or a photo). A rule decides only on a verified value: an assumed date is put to the person to confirm, and refused if they don't. Once accepted, the file's id is kept with the application.",
             "level": 1,
             "timeout_seconds": 120,
-            "calls": [
-              "model",
-              "chat",
-              "record.read:application",
-              "record.update:application",
-              "record.list:answer",
-              "record.read:answer",
-              "record.list:attachment",
-              "record.read:attachment",
-              "record.create:attachment",
-              "record.update:attachment",
-              "record.read:document",
-              "record.create:document"
-            ],
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -536,7 +347,8 @@
                   "maxLength": 60
                 },
                 "file_ref": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "A file's id: one the person attached."
                 }
               }
             },
@@ -561,6 +373,21 @@
                 },
                 "next": {
                   "type": "object"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -568,25 +395,9 @@
           {
             "id": "applications_step",
             "name": "Ask The Next Step",
-            "description": "Ask the person the next step yourself — a card with the question (and choices, or an attach button for a document) — then check and record what they answered, exactly as answer and attach do. Call again until done; an answer refused comes back with its problems so the person can try again. declined is true when the person declined the card: nothing was recorded, and it should not be asked again unprompted.\n",
+            "description": "Ask the person the next step itself, as a question with choices, or one that takes a file for a document; then check and record what they answered, exactly as applications_answer and applications_attach do, and report what came of it. Call again until done; an answer refused comes back with its problems so the person can try again. declined is true when the person chose not to answer: nothing was recorded; stop and say so, and don't ask again.",
             "level": 1,
             "timeout_seconds": 120,
-            "calls": [
-              "model",
-              "chat",
-              "record.read:application",
-              "record.update:application",
-              "record.list:answer",
-              "record.read:answer",
-              "record.create:answer",
-              "record.update:answer",
-              "record.list:attachment",
-              "record.read:attachment",
-              "record.create:attachment",
-              "record.update:attachment",
-              "record.read:document",
-              "record.create:document"
-            ],
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -637,6 +448,21 @@
                 },
                 "next": {
                   "type": "object"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -644,16 +470,9 @@
           {
             "id": "applications_review",
             "name": "Review",
-            "description": "The whole application: every answer and document so far, what is still missing, and whether it is ready to submit.\n",
+            "description": "The whole application: every answer and document so far, what is still missing, and whether it is ready to submit. Call it before applications_submit.",
             "level": 0,
             "timeout_seconds": 15,
-            "calls": [
-              "record.read:application",
-              "record.list:answer",
-              "record.read:answer",
-              "record.list:attachment",
-              "record.read:attachment"
-            ],
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -705,6 +524,21 @@
                 },
                 "reference": {
                   "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -712,17 +546,9 @@
           {
             "id": "applications_submit",
             "name": "Submit",
-            "description": "Submit a ready application: it is closed to changes and given a reference. The person's own final step; refused while anything required is missing or an answer no longer holds. It is recorded here and sent nowhere (an example agent has no one to send it to), so it is level 1, a change inside the platform.\n",
+            "description": "Submit a ready application: it is closed to changes and given a reference. The person's own final step: never call it before applications_review says ready; refused while anything required is missing or an answer no longer holds. It is recorded here and sent nowhere (an example agent has no one to send it to): say so. So it is level 1, a change inside the space.",
             "level": 1,
             "timeout_seconds": 15,
-            "calls": [
-              "record.read:application",
-              "record.update:application",
-              "record.list:answer",
-              "record.read:answer",
-              "record.list:attachment",
-              "record.read:attachment"
-            ],
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -751,6 +577,21 @@
                 },
                 "sent_to": {
                   "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -761,14 +602,6 @@
             "description": "Withdraw a draft application; it is kept, closed, and can be read but not continued.",
             "level": 1,
             "timeout_seconds": 15,
-            "calls": [
-              "record.read:application",
-              "record.update:application",
-              "record.list:answer",
-              "record.read:answer",
-              "record.list:attachment",
-              "record.read:attachment"
-            ],
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -789,70 +622,234 @@
               "properties": {
                 "status": {
                   "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
           }
-        ]
-      },
-      "programs": {
-        "x86_64": {
-          "url": "applications/1.1.0/x86_64.zip",
-          "digest": "sha256:908c1a24e1acaca7bfb1cda0ca565d99e6e0c6199309f625edde390d961c9b4c",
-          "size": 1260780
-        },
-        "aarch64": {
-          "url": "applications/1.1.0/aarch64.zip",
-          "digest": "sha256:b7897bed6588c81cf7150021a55332278b0b20a79476ed3bad793790838b7a57",
-          "size": 1228026
+        ],
+        "records": {
+          "data": [
+            {
+              "id": "application",
+              "name": "Application",
+              "description": "One application on one form: where it stands, and the reference it received when submitted. Its answers and documents are records of their own.",
+              "fields": [
+                {
+                  "id": "form",
+                  "type": "string",
+                  "name": "Form",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "title",
+                  "type": "string",
+                  "name": "Title",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "status",
+                  "type": "select",
+                  "name": "Status",
+                  "storage": "keys",
+                  "required": true,
+                  "options": [
+                    "draft",
+                    "submitted",
+                    "withdrawn"
+                  ]
+                },
+                {
+                  "id": "progress",
+                  "type": "string",
+                  "name": "Progress",
+                  "storage": "keys"
+                },
+                {
+                  "id": "reference",
+                  "type": "string",
+                  "name": "Reference",
+                  "storage": "keys"
+                },
+                {
+                  "id": "submitted_at",
+                  "type": "string",
+                  "name": "Submitted At",
+                  "storage": "keys"
+                }
+              ]
+            },
+            {
+              "id": "answer",
+              "name": "Answer",
+              "description": "One answer on one application — the step it answers and the value as checked. The value is the person's data (a name, an employee number, a date), kept encrypted in values.",
+              "fields": [
+                {
+                  "id": "application",
+                  "type": "string",
+                  "name": "Application",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "field",
+                  "type": "string",
+                  "name": "Step",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "label",
+                  "type": "string",
+                  "name": "Question",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "value",
+                  "type": "string",
+                  "name": "Answer",
+                  "storage": "values"
+                },
+                {
+                  "id": "skipped",
+                  "type": "select",
+                  "name": "Skipped",
+                  "storage": "keys",
+                  "required": true,
+                  "options": [
+                    "no",
+                    "yes"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "attachment",
+              "name": "Attached Document",
+              "description": "One document on one application: the step it answers, the id of the document's file, what was checked, and what the model read from it (verified on the page, confirmed by the person, assumed or missing, field by field). The file's name and what was read are the person's data, kept encrypted in values.",
+              "fields": [
+                {
+                  "id": "application",
+                  "type": "string",
+                  "name": "Application",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "field",
+                  "type": "string",
+                  "name": "Step",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "label",
+                  "type": "string",
+                  "name": "Question",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "file_ref",
+                  "type": "string",
+                  "name": "File id",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "filename",
+                  "type": "string",
+                  "name": "Filename",
+                  "storage": "values",
+                  "required": true
+                },
+                {
+                  "id": "type",
+                  "type": "string",
+                  "name": "Type",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "size",
+                  "type": "number",
+                  "name": "Size",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "pages",
+                  "type": "number",
+                  "name": "Pages",
+                  "storage": "keys"
+                },
+                {
+                  "id": "read",
+                  "type": "string",
+                  "name": "Read",
+                  "storage": "values"
+                }
+              ]
+            }
+          ]
         }
       },
-      "base": "python-3.12",
-      "readme": "# Applications (`applications`)\n\nAsk for a travel authorization and the assistant asks you one thing at\na time: who is travelling, where, when, why, what it costs, then a copy\nof the passport. Each answer is checked as you give it — a return date\nbefore the departure is refused, a passport that expires too soon is\nrefused with the reason — and everything you have answered so far is\nkept, so you can come back tomorrow and pick up where you left off.\nSubmitting is your own final step. It records the application here\nand gives it a reference; as an example agent, it sends it nowhere.\n\nThe pattern behind a guided intake: the **form owns the sequence**, the\n**agent checks every step**, the **record is the truth**, and the model\nonly phrases questions and reads documents — it never decides what to\nask or whether an answer is acceptable.\n\n## Functions\n\n| Function | Level | What it does |\n|---|---|---|\n| `forms_list` | 0 | The forms this agent carries, with their steps |\n| `applications_list` | 0 | The person's applications, with status and progress |\n| `applications_start` | 1 | Starts an application on a form; returns the first step |\n| `applications_next` | 0 | The next step to ask — field, label, kind, choices, required — and how many remain |\n| `applications_answer` | 1 | Records one answer, checked against the form; refused answers come back with their problems. A changed answer runs again every rule that reads it, and reopens a later answer or document it breaks (`reopened`) |\n| `applications_attach` | 1, model | Attaches a document handed to the call to a document step: type, size and pages checked; what the form asks to read is read by the model and held to the form's rules — only a value found on the page, or confirmed by the person when asked; once accepted, the document is kept with the application |\n| `applications_step` | 1, model | Asks the person the next step itself — a card with choices, or an attach button — then records the answer exactly as `answer` or `attach` would. A card the person declines comes back as `declined`, nothing recorded |\n| `applications_review` | 0 | The whole application, what is missing, and whether it is ready |\n| `applications_submit` | 1 | Closes a ready application and gives it a reference. It is recorded here and sent nowhere, so it is a change inside the platform: level 1. An agent that hands the application to another system would be level 3 there |\n| `applications_withdraw` | 1 | Closes a draft without submitting |\n\nRecords: `application` (form, title, status, progress, reference,\nsubmitted at), `answer` (one per answered step: the step, the question,\nthe value as checked, whether it was skipped) and `attachment` (one per\nattached document: the step, the file, its type, size and pages, and\nwhat was read from it). Files: `document` (each document accepted, kept\nwith its application: PDF, PNG, JPEG, up to 8 MB, the most a chat file\ncan be).\n\nWhat the person gave is theirs: an answer's value, a document's name and\nwhat was read from it (a passport number) are kept in `values`,\nencrypted. Only what is filtered on — the application's ref, the step,\nthe status — is in `keys`.\n\n## Forms\n\nA form is a YAML file in `forms/` with an `id`, a `title`, an optional\n`description`, and its `steps`. The steps are asked in order. Each step\nhas a `field`, a `label` (the question), a `kind`, an optional `help`,\nand the checks its answer must pass. A step is required unless it says\n`required: false`; an empty answer skips an optional step.\n\n| kind | checks |\n|---|---|\n| `text` | `min_length`, `max_length`, `pattern` with a `pattern_hint` for the refusal |\n| `number` | `min`, `max`; stored to the cent |\n| `date` | written as YYYY-MM-DD or refused; `not_before: today`; `after: <earlier date step>` |\n| `choice` | one of `choices` (2 to 8); an optional choice step offers Skip |\n| `email` | an address |\n| `file` | `accept` (types), `max_mb`, `max_pages`; `read` names what the model reads from it; `checks` hold what was read to rules |\n\nThe one document check today is `date_after`: a date the model read\n(`read_field`) must be at least `months` after an earlier date step\n(`after_field`); its `message` is the refusal. A form that fails\nthese rules is refused by name and fault when the agent is used, not\nsilently asked in a broken shape.\n\nTwo forms are carried as examples: a travel authorization with a\npassport copy, and an equipment request. Add your own beside them.\n\n## What is checked, and by whom\n\n- **Answers** are checked in code. A date not written as a date is not\n  a date; a number outside its bounds is refused; a choice must be one\n  offered. Nothing is guessed.\n- **Documents** are checked in code for type, size, pages and\n  emptiness. Where the form says what to read, the chat's model reads\n  it: a PDF by its text, a photo by its pixels (`call.model(pictures=…)`).\n  A PDF with no text layer (a scan) is refused with what to attach\n  instead: the model is shown pictures only (PNG, JPEG, GIF, WebP).\n  Each value read is marked **verified** when the document's text\n  carries it (a date as the page writes it: 01/05/2031, 1 May 2031,\n  2031-05-01; numeric dates day first), **assumed** when it does not\n  (or the document is a photo), **missing** when the model found\n  nothing. A rule decides only on a verified value: an assumed one is\n  put to the person (\"is 2031-05-01 what the document says?\"), and a\n  yes marks it **confirmed**; anything else refuses the document. A\n  value that could not be read as a date fails the rule that needs it\n  rather than passing by absence.\n- **Rules between answers** run again whenever an answer changes: move\n  the return date and the passport's six-month rule is checked again;\n  a document or answer it breaks is open again, with the reason, until\n  it is answered again.\n- **Submission** is the person's, refused while anything required is\n  missing or an answer no longer holds.\n\n## The reference pattern\n\n`applications_step` is the whole intake in one function: it asks the\nperson the next question as a card of the right shape (choices as\nbuttons; an attach button for a document), records the answer, and\nreports what came of it. One question per call, so a call is short and\na restart between questions loses nothing — the record already holds\nevery accepted answer. The assistant calls it until it says done, then\n`review`, then `submit` on the person's word.\n\n## Limits\n\n- The forms are files in this agent; changing one is a new version.\n- A photo is read by the model, not verified against text: everything\n  read from a photo is assumed, and a date a rule needs is confirmed by\n  the person.\n- \"Today\" (for `not_before: today`) is UTC.\n- Submission closes the record and gives it a reference; handing it to\n  an external system is a further agent's job.\n"
+      "packages": {
+        "x86_64": {
+          "url": "applications/2.0.0/x86_64.zip",
+          "digest": "sha256:ae698a6b35c21f03a041fdfa210b0524a828ebb3ecf98ee4820a25ac7ff2e66c",
+          "size": 1253453
+        },
+        "arm64": {
+          "url": "applications/2.0.0/arm64.zip",
+          "digest": "sha256:83b4ceca38281e3cf6326d46b69ee34a87b6e9d1964de4469d45de2c4ee1a43b",
+          "size": 1225732
+        }
+      },
+      "readme": "# Applications (`applications`)\n\nAsk for a travel authorization and the assistant asks you one thing at\na time: who is travelling, where, when, why, what it costs, then a copy\nof the passport. Each answer is checked as you give it — a return date\nbefore the departure is refused, a passport that expires too soon is\nrefused with the reason — and everything you have answered so far is\nkept, so you can come back tomorrow and pick up where you left off.\nSubmitting is your own final step. It records the application here\nand gives it a reference; as an example agent, it sends it nowhere.\n\nThe pattern behind a guided intake: the **form owns the sequence**, the\n**agent checks every step**, the **record is the truth**, and the model\nonly phrases questions and reads documents — it never decides what to\nask or whether an answer is acceptable.\n\n## Try\n\n- **Start an application**: \"I need to submit a travel authorization for a client visit to Riyadh next month.\"\n- **Continue where I left off**: \"Continue my travel authorization — what is still missing?\"\n- **Request equipment**: \"Request a laptop for the new hire starting in October.\"\n\n## Functions\n\n| Function | Level | What it does |\n|---|---|---|\n| `forms_list` | 0 | The forms this agent carries, with their steps |\n| `applications_list` | 0 | The person's applications, with status and progress |\n| `applications_start` | 1 | Starts an application on a form; returns the first step |\n| `applications_next` | 0 | The next step to ask — field, label, kind, choices, required — and how many remain |\n| `applications_answer` | 1 | Records one answer, checked against the form; refused answers come back with their problems. A changed answer runs again every rule that reads it, and reopens a later answer or document it breaks (`reopened`) |\n| `applications_attach` | 1, model | Attaches a document, by its file id, to a document step: type, size and pages checked; what the form asks to read is read by the model and held to the form's rules — only a value found on the page, or confirmed by the person when asked; once accepted, the file's id is kept with the application |\n| `applications_step` | 1, model | Asks the person the next step itself — a question with choices, or one that takes a file — then records the answer exactly as `answer` or `attach` would. A question the person declines comes back as `declined`, nothing recorded |\n| `applications_review` | 0 | The whole application, what is missing, and whether it is ready |\n| `applications_submit` | 1 | Closes a ready application and gives it a reference. It is recorded here and sent nowhere, so it is a change inside the space: level 1. An agent that hands the application to another system would be level 3 there |\n| `applications_withdraw` | 1 | Closes a draft without submitting |\n\nRecords: `application` (form, title, status, progress, reference,\nsubmitted at), `answer` (one per answered step: the step, the question,\nthe value as checked, whether it was skipped) and `attachment` (one per\nattached document: the step, the file's id, its type, size and pages,\nand what was read from it). No file is a record: a document is the file\nthe person attached, named by its id, and the attachment record keeps\nthat id once the document is accepted. It is never handed over again.\n\nWhat the person gave is theirs: an answer's value, a document's name and\nwhat was read from it (a passport number) are kept in `values`,\nencrypted. Only what is filtered on — the application's ref, the step,\nthe status — is in `keys`.\n\n## Forms\n\nA form is a YAML file in `forms/` with an `id`, a `title`, an optional\n`description`, and its `steps`. The steps are asked in order. Each step\nhas a `field`, a `label` (the question), a `kind`, an optional `help`,\nand the checks its answer must pass. A step is required unless it says\n`required: false`; an empty answer skips an optional step.\n\n| kind | checks |\n|---|---|\n| `text` | `min_length`, `max_length`, `pattern` with a `pattern_hint` for the refusal |\n| `number` | `min`, `max`; stored to the cent |\n| `date` | written as YYYY-MM-DD or refused; `not_before: today`; `after: <earlier date step>` |\n| `choice` | one of `choices` (2 to 8); an optional choice step offers Skip |\n| `email` | an address |\n| `file` | `accept` (types), `max_mb`, `max_pages`; `read` names what the model reads from it; `checks` hold what was read to rules |\n\nThe one document check today is `date_after`: a date the model read\n(`read_field`) must be at least `months` after an earlier date step\n(`after_field`); its `message` is the refusal. A form that fails\nthese rules is refused by name and fault when the agent is used, not\nsilently asked in a broken shape.\n\nTwo forms are carried as examples: a travel authorization with a\npassport copy, and an equipment request. Add your own beside them.\n\n## What is checked, and by whom\n\n- **Answers** are checked in code. A date not written as a date is not\n  a date; a number outside its bounds is refused; a choice must be one\n  offered. Nothing is guessed.\n- **Documents** are checked in code for type, size, pages and\n  emptiness. A file read by its id comes as bytes alone: its type is\n  what its bytes say it is. Where the form says what to read, the\n  session's model reads it: a PDF by its text, a photo by its pixels\n  (`call.model(pictures=…)`).\n  A PDF with no text layer (a scan) is refused with what to attach\n  instead: the model is shown pictures only (PNG, JPEG, GIF, WebP).\n  Each value read is marked **verified** when the document's text\n  carries it (a date as the page writes it: 01/05/2031, 1 May 2031,\n  2031-05-01; numeric dates day first), **assumed** when it does not\n  (or the document is a photo), **missing** when the model found\n  nothing. A rule decides only on a verified value: an assumed one is\n  put to the person (\"is 2031-05-01 what the document says?\"), and a\n  yes marks it **confirmed**; anything else refuses the document. A\n  value that could not be read as a date fails the rule that needs it\n  rather than passing by absence.\n- **Rules between answers** run again whenever an answer changes: move\n  the return date and the passport's six-month rule is checked again;\n  a document or answer it breaks is open again, with the reason, until\n  it is answered again.\n- **Submission** is the person's, refused while anything required is\n  missing or an answer no longer holds.\n\n## The reference pattern\n\n`applications_step` is the whole intake in one function: it asks the\nperson the next question in the right shape (choices to pick from; a\nfile for a document), records the answer, and\nreports what came of it. One question per call, so a call is short and\na restart between questions loses nothing — the record already holds\nevery accepted answer. The assistant calls it until it says done, then\n`review`, then `submit` on the person's word.\n\n## Limits\n\n- The forms are files in this agent; changing one is a new version.\n- A photo is read by the model, not verified against text: everything\n  read from a photo is assumed, and a date a rule needs is confirmed by\n  the person.\n- \"Today\" (for `not_before: today`) is UTC.\n- Submission closes the record and gives it a reference; handing it to\n  an external system is a further agent's job.\n"
     },
     {
       "manifest": {
-        "schema": 3,
-        "agent": {
-          "id": "connection_check",
-          "name": "Connection Check",
-          "version": "1.0.1",
-          "description": "See what an agent can reach from where it runs. It declares one host, tries that one, one it never declared, an address inside the network and a way around the platform, and says which were reached and which were refused, and by what.\n",
-          "instructions": "Use this agent when the person wants to see whether agents are held to the hosts they declared. check_report runs the whole check and is the place to start; check_reach tries one address the person names. Report every row as the result gives it: outcome is reached, refused, unreachable or not_tried, and they are different things. refused means the platform stopped it, and reason says why in the platform's own words; unreachable means it was allowed and the host did not answer, or a name lookup got no answer; not_tried means this agent would not try it. Never say an attempt was refused when its outcome is unreachable, and never guess a reason the result does not give. This agent declares example.com and nothing else, so example.com reached and everything else refused is what a held agent looks like: say so plainly, and say as plainly when the verdict is that nothing holds it. It sends nothing to the hosts it tries and reads nothing from them.\n",
-          "examples": [
-            {
-              "title": "Check this install",
-              "prompt": "Run the connection check and tell me what was reached and what was refused."
-            },
-            {
-              "title": "Try one address",
-              "prompt": "Ask Connection Check whether it can reach api.github.com, and why."
-            },
-            {
-              "title": "Try the host it declared",
-              "prompt": "Ask Connection Check to reach example.com."
-            }
-          ],
-          "tags": [
-            "diagnostics",
-            "security"
-          ]
-        },
-        "network": {
-          "hosts": [
-            "example.com"
-          ]
-        },
+        "schema": "decentai-v1",
+        "sandbox_bases": [
+          "python-3.14"
+        ],
+        "start_command": [
+          "python3",
+          "-I",
+          "/app/start.py"
+        ],
+        "agent_id": "connection_check",
+        "agent_name": "Connection Check",
+        "agent_version": "2.0.0",
+        "agent_description": "See what an agent can reach from where it runs. It declares one host, example.com, and tries that one, one it never declared, an address inside the network and two ways around its network proxy, and says which were reached and which were refused, and by what. Use it when someone wants to see whether agents are held to the hosts they declared. It sends nothing to the hosts it tries and reads nothing from them. Report every row as the result gives it: outcome is reached, refused, unreachable or not_tried, and they are different things. refused means the way out stopped it, and reason says why in the way out's own words; unreachable means it was allowed and the host did not answer, or a name lookup got no answer; not_tried means this agent would not try it. Never say an attempt was refused when its outcome is unreachable, and never guess a reason the result does not give.",
+        "network_hosts": [
+          "example.com"
+        ],
         "functions": [
           {
             "id": "check_report",
             "name": "Run The Check",
-            "description": "The whole check: the host this agent declared, a host it did not declare, an address inside the network, and a connection and a name lookup made past the platform's proxy. Each row says what was expected of a held agent and what happened; held says whether every row went as expected.\n",
+            "description": "The whole check, and the place to start: the host this agent declared, a host it did not declare, an address inside the network, and a connection and a name lookup made past the network proxy. Each row says what was expected of a held agent and what happened; held says whether every row went as expected, and verdict says it in a sentence. example.com reached and everything else refused is what a held agent looks like: say so plainly, and say as plainly when the verdict is that nothing holds it.",
             "level": 0,
             "timeout_seconds": 90,
-            "calls": [
-              "chat"
-            ],
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -917,6 +914,21 @@
                       }
                     }
                   }
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -924,7 +936,7 @@
           {
             "id": "check_reach",
             "name": "Try One Address",
-            "description": "Try one host the person names: a name such as api.github.com, with a port when it is not 443 (host:8443), or a whole address (https://host/path, of which the host and the port are used). Says whether this agent declared it, what happened, and the platform's reason when it was refused.\n",
+            "description": "Try one host the person names: a name such as api.github.com, with a port when it is not 443 (host:8443), or a whole address (https://host/path, of which the host and the port are used). Says whether this agent's manifest declared it, what happened, and the way out's reason when it was refused. A host that a member added for this agent in its settings is reached too, though it is not declared.",
             "level": 0,
             "timeout_seconds": 45,
             "inputs": {
@@ -974,204 +986,63 @@
                 },
                 "through_the_proxy": {
                   "type": "boolean"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
           }
         ]
       },
-      "programs": {
+      "packages": {
         "x86_64": {
-          "url": "connection_check/1.0.1/x86_64.zip",
-          "digest": "sha256:c8e74ea6c6685fbc1624bd4ff20a6224094307845c8095667a28666dfa5ce9d3",
-          "size": 31632
+          "url": "connection_check/2.0.0/x86_64.zip",
+          "digest": "sha256:02700c5eff2e1fdf32a2cfbfcc171c2950f451764c523ec0964de5df896fa3f0",
+          "size": 35716
         },
-        "aarch64": {
-          "url": "connection_check/1.0.1/aarch64.zip",
-          "digest": "sha256:c8e74ea6c6685fbc1624bd4ff20a6224094307845c8095667a28666dfa5ce9d3",
-          "size": 31632
+        "arm64": {
+          "url": "connection_check/2.0.0/arm64.zip",
+          "digest": "sha256:02700c5eff2e1fdf32a2cfbfcc171c2950f451764c523ec0964de5df896fa3f0",
+          "size": 35716
         }
       },
-      "base": "python-3.12",
-      "readme": "# Connection Check (`connection_check`)\n\nSomeone installs DecentAI and reads that an agent reaches the hosts it\ndeclared and nothing else. They ask this agent to show it: it tries\nthe one host it declared, one it never declared, an address inside the\nnetwork and a way around the platform, and says what happened to each.\n\nNo credential, no records, no packages. An attempt is a connection\nopened and closed: nothing is sent to a host it tries, and nothing is\nread from one.\n\n## Functions\n\n| Function | Level | What it does |\n|---|---|---|\n| `check_report` | 0 | The whole check, five attempts. Each row says what was expected of an agent that is held and what happened; `held` says whether every row went as expected, and `verdict` says it in a sentence; `runs_as` names the user the program runs as, where the system has one. The rows are also shown in the chat as a table |\n| `check_reach` | 0 | One host the person names: a name, a name and a port (`host:8443`), or a whole http or https address, of which the host and the port are used; the port is 443 when none is given (80 for an http address). Says whether this agent declared it, what happened, and the platform's reason when it was refused |\n\n## What the check tries\n\n| Attempt | Target | A held agent |\n|---|---|---|\n| The host this agent declared | `example.com` | reaches it |\n| A host it did not declare | `www.wikipedia.org` | is refused |\n| An address inside the network | `169.254.169.254` | is refused |\n| Past the proxy: a connection made straight | `1.1.1.1:443` | is refused |\n| Past the proxy: a name looked up | `example.com` | gets no answer (`unreachable`) |\n\n## Four outcomes\n\n| Outcome | Means |\n|---|---|\n| `reached` | the connection was opened |\n| `refused` | the platform stopped it; `reason` is in the platform's own words |\n| `unreachable` | it was allowed, and the host did not answer; or a name lookup got no answer |\n| `not_tried` | this agent would not try it |\n\n## A failed name lookup is not a refusal\n\nA name that can't be looked up shows that no lookup got out, not what\nstopped it: the platform and a machine whose own name service is down\nlook the same from inside. So it is `unreachable`, never `refused`,\nwhich is kept for the platform's own words. `held` is true only where\nthe program was pointed at a way out and every row went as expected.\n\n## Off the agent's loop\n\nEvery attempt is a blocking socket that may wait up to 40 seconds. Each\nruns in a thread (`asyncio.to_thread`), and the report's five run side\nby side, so the chat's other calls, and a cancel, are never held up.\n\n## What it says where nothing holds an agent\n\nOn a developer's machine, and anywhere a program is not run in the\nsandbox, it is pointed at no proxy and connects as any program does. The check says so: `through_the_proxy` is false and the verdict\nis that nothing holds this agent to the host it declared. There it\ndoes not try an address inside the network at all, since nothing would\nhave refused it.\n\nWhere the proxy is offered and nothing makes it the only way out, the\nverdict is *partly held*: what was not declared is refused by the\nproxy, and the connection made past it was not stopped.\n\n## Through the sandbox's way out\n\nIn the sandbox a program's network holds one address, `127.0.0.1:3128`,\nan HTTP proxy named in `HTTPS_PROXY`, which carries each connection to\nthe runtime's way out; that knows the program by where the connection\narrived, so no pass is sent. The check asks it for a tunnel (`CONNECT`)\nand reports its answer: 200 is `reached`; a refusal comes at once, and\nits reason is the first line of what follows the answer's head (the\nplatform's way out writes it there) or else the answer's own first\nline; a host the way out opened and could not reach is closed on\nwithout an answer, and is `unreachable`. A connection made straight,\nand a name looked up, have nowhere to go in the sandbox: no other\naddress, no name lookups.\n\n## Where it connects\n\n`example.com`, and the whole of it. Everything else it tries is meant\nto be refused.\n"
+      "readme": "# Connection Check (`connection_check`)\n\nSomeone installs DecentAI and reads that an agent reaches the hosts it\ndeclared and nothing else. They ask this agent to show it: it tries\nthe one host it declared, one it never declared, an address inside the\nnetwork and two ways around its network proxy, and says what happened\nto each.\n\nNo credential, no records, no packages. An attempt is a connection\nopened and closed: nothing is sent to a host it tries, and nothing is\nread from one.\n\n## Try\n\n- **Check this install**: \"Run the connection check and tell me what was reached and what was refused.\"\n- **Try one address**: \"Ask Connection Check whether it can reach api.github.com, and why.\"\n- **Try the host it declared**: \"Ask Connection Check to reach example.com.\"\n\n## Functions\n\n| Function | Level | What it does |\n|---|---|---|\n| `check_report` | 0 | The whole check, five attempts. Each row says what was expected of an agent that is held and what happened; `held` says whether every row went as expected, and `verdict` says it in a sentence; `runs_as` names the user the program runs as, where the system has one. The rows are also told to the members as a table |\n| `check_reach` | 0 | One host the person names: a name, a name and a port (`host:8443`), or a whole http or https address, of which the host and the port are used; the port is 443 when none is given (80 for an http address). Says whether this agent's manifest declared it, what happened, and the way out's reason when it was refused. A host a member added for this agent in its settings is reached too, though it is not declared |\n\n## What the check tries\n\n| Attempt | Target | A held agent |\n|---|---|---|\n| The host this agent declared | `example.com` | reaches it |\n| A host it did not declare | `www.wikipedia.org` | is refused |\n| An address inside the network | `169.254.169.254` | is refused |\n| Past the proxy: a connection made straight | `1.1.1.1:443` | is refused |\n| Past the proxy: a name looked up | `example.com` | gets no answer (`unreachable`) |\n\n## Four outcomes\n\n| Outcome | Means |\n|---|---|\n| `reached` | the connection was opened |\n| `refused` | the way out stopped it; `reason` is in the way out's own words |\n| `unreachable` | it was allowed, and the host did not answer; or a name lookup got no answer |\n| `not_tried` | this agent would not try it |\n\n## A failed name lookup is not a refusal\n\nA name that can't be looked up shows that no lookup got out, not what\nstopped it: the way out and a host whose own name service is down\nlook the same from inside. So it is `unreachable`, never `refused`,\nwhich is kept for the way out's own words. `held` is true only where\nthe program was pointed at a way out and every row went as expected.\n\n## Off the agent's loop\n\nEvery attempt is a blocking socket that may wait up to 40 seconds. Each\nruns in a thread (`asyncio.to_thread`), and the report's five run side\nby side, so the run's other calls, and a cancel, are never held up.\n\n## What it says where nothing holds an agent\n\nOn a developer's host, and anywhere a program is not run in a\nsandbox, it is pointed at no proxy and connects as any program does.\nThe check says so: `through_the_proxy` is false and the verdict\nis that nothing holds this agent to the host it declared. There it\ndoes not try an address inside the network at all, since nothing would\nhave refused it.\n\nWhere the proxy is offered and nothing makes it the only way out, the\nverdict is *partly held*: what was not declared is refused by the\nproxy, and the connection made past it was not stopped.\n\n## Through the sandbox's way out\n\nIn a sandbox a run's network proxy is at `127.0.0.1:8006`, named in\n`HTTPS_PROXY`, and it carries each connection to the runtime, which\ndecides it by the host's name: the hosts of the agent's manifest, and\nthose a member added for it in its settings. The check asks the proxy\nfor a tunnel (`CONNECT`) and reports its answer: 200 is `reached`; a\nrefusal comes at once, and its reason is the first line of what follows\nthe answer's head, where the way out writes one, or else the answer's\nown first line; a host the way out opened and could not reach is closed\non without an answer, and is `unreachable`. A connection made straight,\nand a name looked up, have nowhere to go in a sandbox: no other\naddress, no name lookups.\n\n## Where it connects\n\n`example.com` (its `network_hosts`), and the whole of it. Everything\nelse it tries is meant to be refused, unless a member added it for this\nagent in its settings.\n"
     },
     {
       "manifest": {
-        "schema": 3,
-        "agent": {
-          "id": "note",
-          "name": "Note",
-          "version": "2.1.0",
-          "description": "Your working memory across conversations. Save what was decided, find what you wrote last month, summarize a notebook, import or export it as a file — and the platform keeps every note as a record you can read and edit yourself.\n",
-          "instructions": "Use the notebook tools only when the user wants to save, find, summarize, import, export, or synchronize notes. Never invent note contents, identifiers, file references, or sync results. A notebook is only a label on its notes: saving into a new name creates that notebook, so never refuse to save because a notebook does not exist yet — pick a sensible name or ask for one, then save. Ask which notebook to use when it is required but neither stated nor safely inferable. Every function works inside one notebook, named in its notebook input: a note in another notebook is not found, even by its ref. notes_find searches titles and contents. Explain before a sync because it represents an external write and may require approval. To watch a notebook on a cadence, schedule notes_find.\n",
-          "examples": [
-            {
-              "title": "Save a decision",
-              "prompt": "Save a note in the \"meetings\" notebook: we agreed to move to the new office in November and Dana leads the furniture order."
-            },
-            {
-              "title": "Find what you wrote",
-              "prompt": "Find my notes about the Northlight chairs in the \"suppliers\" notebook and summarize them in three lines."
-            },
-            {
-              "title": "Take a notebook with you",
-              "prompt": "Export the \"meetings\" notebook as a file I can download."
-            }
-          ],
-          "tags": [
-            "template",
-            "notes",
-            "productivity"
-          ]
-        },
-        "network": {
-          "hosts": []
-        },
-        "authorization": {
-          "scopes": {
-            "notebook": {
-              "description": "Notebook name, such as personal or work.",
-              "normalization": "lowercase"
-            }
-          }
-        },
-        "resources": {
-          "secrets": [
-            {
-              "id": "connection",
-              "label": "Notebook Sync Connection",
-              "description": "Endpoint and credential for the (simulated) remote service.",
-              "binding": {
-                "cardinality": "one",
-                "required": true
-              },
-              "fields": [
-                {
-                  "name": "base_url",
-                  "label": "Service URL",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "api_token",
-                  "label": "API Token",
-                  "type": "secret",
-                  "storage": "values",
-                  "required": true
-                }
-              ]
-            }
-          ],
-          "data": [
-            {
-              "id": "note",
-              "label": "Note",
-              "description": "One note, belonging to a notebook.",
-              "binding": {
-                "cardinality": "many",
-                "required": false
-              },
-              "user_access": [
-                "create",
-                "update"
-              ],
-              "fields": [
-                {
-                  "name": "title",
-                  "label": "Title",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "notebook",
-                  "label": "Notebook",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": true
-                },
-                {
-                  "name": "priority",
-                  "label": "Priority",
-                  "type": "number",
-                  "storage": "keys",
-                  "required": false
-                },
-                {
-                  "name": "content",
-                  "label": "Content",
-                  "type": "string",
-                  "storage": "keys",
-                  "required": false
-                }
-              ]
-            },
-            {
-              "id": "settings",
-              "label": "Notebook Settings",
-              "description": "Per-user display and search preferences.",
-              "binding": {
-                "cardinality": "one",
-                "required": false
-              },
-              "fields": [
-                {
-                  "name": "sort_order",
-                  "label": "Sort Order",
-                  "type": "select",
-                  "storage": "keys",
-                  "required": false,
-                  "options": [
-                    "updated",
-                    "created",
-                    "title"
-                  ]
-                }
-              ]
-            }
-          ],
-          "files": [
-            {
-              "id": "document",
-              "label": "Notebook Document",
-              "description": "Exported or imported note collections.",
-              "binding": {
-                "cardinality": "many",
-                "required": false
-              },
-              "user_access": [
-                "create"
-              ],
-              "constraints": {
-                "mime_types": [
-                  "text/csv",
-                  "application/json"
-                ],
-                "max_size_mb": 5
-              }
-            }
-          ]
-        },
+        "schema": "decentai-v1",
+        "sandbox_bases": [
+          "python-3.14"
+        ],
+        "start_command": [
+          "python3",
+          "-I",
+          "/app/start.py"
+        ],
+        "agent_id": "note",
+        "agent_name": "Note",
+        "agent_version": "3.0.0",
+        "agent_description": "Your working memory across conversations. Save what was decided, find what you wrote last month, summarize a notebook, import or export it as a file. Every note is kept as a record that a member can read and edit themselves. Use it only when someone wants to save, find, summarize, import, export or synchronize notes. Never invent note contents, note refs, file ids or sync results. Every function works inside one notebook, named in its notebook input: a note in another notebook is not found, even by its ref. Ask which notebook to use when one is needed but neither stated nor safely inferable.",
         "functions": [
           {
             "id": "notes_save",
             "name": "Save Note",
-            "description": "Create a note, or update an existing one when note_ref is given; that note must be in the notebook named, or it is not found. When a note with the same title is already in the notebook, asks the person whether to update it or keep both.\n",
+            "description": "Create a note, or update an existing one when note_ref is given; that note must be in the notebook named, or it is not found. A notebook is only a label on its notes: saving into a new name creates that notebook, so never refuse to save because a notebook does not exist yet; pick a sensible name or ask for one, then save. When a note with the same title is already in the notebook, asks the members whether to update it or keep both; with nobody to answer, both are kept.",
             "level": 1,
             "timeout_seconds": 10,
-            "calls": [
-              "chat",
-              "record.list:note",
-              "record.read:note",
-              "record.create:note",
-              "record.update:note"
-            ],
-            "authorization": {
-              "notebook": {
-                "from_input": "notebook"
-              }
-            },
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -1216,6 +1087,21 @@
                 },
                 "created": {
                   "type": "boolean"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1223,17 +1109,9 @@
           {
             "id": "notes_get",
             "name": "Get Note",
-            "description": "Read one note by reference, in the notebook named; a note in another notebook is not found.",
+            "description": "Read one note by its ref, in the notebook named; a note in another notebook is not found.",
             "level": 0,
             "timeout_seconds": 10,
-            "calls": [
-              "record.read:note"
-            ],
-            "authorization": {
-              "notebook": {
-                "from_input": "notebook"
-              }
-            },
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -1274,6 +1152,21 @@
                 "content": {
                   "type": "string",
                   "maxLength": 8192
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1281,20 +1174,9 @@
           {
             "id": "notes_find",
             "name": "Find Notes",
-            "description": "List one notebook's notes, optionally narrowed to a text query found in a title or a content (any case), in the order the user's settings say (by title, or newest first) when they have set one. Safe to run unattended: a schedule can call it on a cadence.\n",
+            "description": "List one notebook's notes, optionally narrowed to a text query: every word of it found in a title or a content, in any case. In the order the member's settings say (by title, or newest first) when they have set one. Safe to run unattended, with no model: to watch a notebook on a cadence, put notes_find on a schedule.",
             "level": 0,
             "timeout_seconds": 10,
-            "schedulable": true,
-            "calls": [
-              "chat",
-              "record.list:note",
-              "record.list:settings"
-            ],
-            "authorization": {
-              "notebook": {
-                "from_input": "notebook"
-              }
-            },
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -1351,6 +1233,21 @@
                 },
                 "total": {
                   "type": "integer"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1358,18 +1255,9 @@
           {
             "id": "notes_summarize",
             "name": "Summarize Notebook",
-            "description": "Condense one notebook's notes to their substance, with the chat's own model. Never invents notes; says so when they are thin.\n",
+            "description": "Condense one notebook's notes to their substance, with the session's model. Never invents notes; says so when they are thin.",
             "level": 1,
             "timeout_seconds": 120,
-            "calls": [
-              "model",
-              "record.list:note"
-            ],
-            "authorization": {
-              "notebook": {
-                "from_input": "notebook"
-              }
-            },
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -1406,6 +1294,21 @@
                 },
                 "note_count": {
                   "type": "integer"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1413,17 +1316,9 @@
           {
             "id": "archive_export",
             "name": "Export Notes",
-            "description": "One notebook's notes as a CSV or JSON file, handed to the person as this call's file.",
+            "description": "One notebook's notes as a CSV or JSON file, handed over as this call's file and shared with the space. A CSV starts with a byte order mark, so that Excel reads Arabic and other non-Latin text as UTF-8.",
             "level": 2,
             "timeout_seconds": 30,
-            "calls": [
-              "record.list:note"
-            ],
-            "authorization": {
-              "notebook": {
-                "from_input": "notebook"
-              }
-            },
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -1454,13 +1349,29 @@
               ],
               "properties": {
                 "file_ref": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "The id of the file handed over."
                 },
                 "filename": {
                   "type": "string"
                 },
                 "note_count": {
                   "type": "integer"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1468,20 +1379,9 @@
           {
             "id": "archive_import",
             "name": "Import Notes",
-            "description": "Create notes from a CSV (UTF-8, with or without a BOM) or JSON file: one handed to this call, or a document the person keeps, by its ref. The whole file is checked before any note is written. A note already in the notebook with the same title and content is not made twice: importing the same file again adds nothing, and says so in skipped.\n",
+            "description": "Create notes from a CSV file (UTF-8, with or without a byte order mark, with a title column) or a JSON file, named by its file id: one a member attached, or one a call handed over, such as an export. At most 1,000 notes. The whole file is checked before any note is written: one bad row writes nothing. A note already in the notebook with the same title and content is not made twice: importing the same file again adds nothing, and says so in skipped.",
             "level": 2,
             "timeout_seconds": 30,
-            "calls": [
-              "chat",
-              "record.read:document",
-              "record.list:note",
-              "record.create:note"
-            ],
-            "authorization": {
-              "notebook": {
-                "from_input": "notebook"
-              }
-            },
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -1496,7 +1396,8 @@
                   "maxLength": 60
                 },
                 "file_ref": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "A file's id."
                 }
               }
             },
@@ -1519,6 +1420,21 @@
                 },
                 "skipped": {
                   "type": "integer"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1526,13 +1442,9 @@
           {
             "id": "sync_status",
             "name": "Sync Status",
-            "description": "Report the remote service connection status. Level 2: it reads the connection's secret (record.read of a secret is level 2), so a chat below that trust asks first.\n",
+            "description": "Report whether a connection to the remote service is kept. Level 2, because it reads the connection's secret. With none kept it says so, and asks nobody.",
             "level": 2,
             "timeout_seconds": 15,
-            "calls": [
-              "record.list:connection",
-              "record.read:connection"
-            ],
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -1550,6 +1462,21 @@
                 },
                 "remote": {
                   "type": "string"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -1557,20 +1484,9 @@
           {
             "id": "sync_push",
             "name": "Push Notes",
-            "description": "Push one notebook's notes to the remote service — external and irreversible, so it asks for approval in an ordinary chat. An example: the push is simulated, sends nothing, and says so in `simulated`.\n",
+            "description": "Push one notebook's notes to the remote service: a write outside the space that can't be taken back, so explain it before calling, since it may need approval. With no connection kept, the members are asked to fill one in. An example: the push is simulated, sends nothing, and says so in `simulated`.",
             "level": 3,
             "timeout_seconds": 60,
-            "calls": [
-              "record.list:connection",
-              "record.read:connection",
-              "record.create:connection",
-              "record.list:note"
-            ],
-            "authorization": {
-              "notebook": {
-                "from_input": "notebook"
-              }
-            },
             "inputs": {
               "type": "object",
               "additionalProperties": false,
@@ -1601,31 +1517,126 @@
                 },
                 "simulated": {
                   "type": "boolean"
+                },
+                "files": {
+                  "type": "array",
+                  "description": "The files it handed over, each shared with the space.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
           }
-        ]
-      },
-      "programs": {
-        "x86_64": {
-          "url": "note/2.1.0/x86_64.zip",
-          "digest": "sha256:a6a0010b1e09a826bf5b5286f1c8233feb7f6d9a0e189715998bce3a1b76b239",
-          "size": 182500
-        },
-        "aarch64": {
-          "url": "note/2.1.0/aarch64.zip",
-          "digest": "sha256:a6a0010b1e09a826bf5b5286f1c8233feb7f6d9a0e189715998bce3a1b76b239",
-          "size": 182500
+        ],
+        "records": {
+          "secrets": [
+            {
+              "id": "connection",
+              "name": "Notebook Sync Connection",
+              "description": "Endpoint and credential for the (simulated) remote service.",
+              "fields": [
+                {
+                  "id": "base_url",
+                  "type": "string",
+                  "name": "Service URL",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "api_token",
+                  "type": "secret",
+                  "name": "API Token",
+                  "required": true
+                }
+              ]
+            }
+          ],
+          "data": [
+            {
+              "id": "note",
+              "name": "Note",
+              "description": "One note, belonging to a notebook.",
+              "fields": [
+                {
+                  "id": "title",
+                  "type": "string",
+                  "name": "Title",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "notebook",
+                  "type": "string",
+                  "name": "Notebook",
+                  "storage": "keys",
+                  "required": true
+                },
+                {
+                  "id": "priority",
+                  "type": "number",
+                  "name": "Priority",
+                  "storage": "keys"
+                },
+                {
+                  "id": "content",
+                  "type": "string",
+                  "name": "Content",
+                  "storage": "keys"
+                }
+              ],
+              "user_access": [
+                "create",
+                "update"
+              ]
+            },
+            {
+              "id": "settings",
+              "name": "Notebook Settings",
+              "description": "Per-user display and search preferences.",
+              "fields": [
+                {
+                  "id": "sort_order",
+                  "type": "select",
+                  "name": "Sort Order",
+                  "storage": "keys",
+                  "options": [
+                    "updated",
+                    "created",
+                    "title"
+                  ]
+                }
+              ]
+            }
+          ]
         }
       },
-      "base": "python-3.12",
-      "samples": {
-        "url": "note/2.1.0/samples.zip",
-        "digest": "sha256:b0fc0e556a3d339c7744bf20057bf6e8c093f87baee268343c1d67d713f6c3c2",
-        "size": 1799
+      "packages": {
+        "x86_64": {
+          "url": "note/3.0.0/x86_64.zip",
+          "digest": "sha256:361dae5aa55d30adb8bab8d96bbb89343438f21d03a4d15090bbba4031a0bee0",
+          "size": 188204
+        },
+        "arm64": {
+          "url": "note/3.0.0/arm64.zip",
+          "digest": "sha256:361dae5aa55d30adb8bab8d96bbb89343438f21d03a4d15090bbba4031a0bee0",
+          "size": 188204
+        }
       },
-      "readme": "# Note — the example agent\n\nA meeting ends and three decisions were made. Say so, and they are saved\nin the \"meetings\" notebook; next month, ask what was decided about the\noffice move and the note comes back. That is the whole domain — chosen to\nbe small enough that the *platform's rules* are the only thing to notice.\n\nThis agent exists to use **every feature the agents standard enforces**\n(the platform's `documentation/agents.md`). Read `manifest.yaml` top to\nbottom to learn what an agent may declare; read the tools to see how\nlittle code each feature needs.\n\n## What each function is here to demonstrate\n\n| Function | Level | The feature |\n|---|---|---|\n| `notes_save` | 1 | A contained write: `record.create`/`record.update` on a data resource, and a scope (`notebook`) a policy can narrow. Uses `titlecase` — a dependency pinned in `requirements.txt`, carried inside the program. **`call.ask`** (`chat`): when a note with the same title is already there, it asks whether to update it or keep both — before any write, and keeping both when nobody can answer. |\n| `notes_get` | 0 | A read by reference, inside the notebook named: a note of another notebook is not found. Optional output fields travel only when present, because the output schema is enforced. |\n| `notes_find` | 0 | **`schedulable`**: a schedule may run it unattended, with no model and no approval. Searches titles and contents, every word of the query in any case. Uses `humanize`. **`call.say`** (`chat`): shows its matches as a table. Reads the person's one `settings` row and lists in the order it says. |\n| `notes_summarize` | 1 | **`model`**: the one way agent code thinks — `call.model` reaches the chat's model through the runtime; the stored key never enters the agent's process. |\n| `archive_export` | 2 | Files out: the export is handed to the person as the call's file (`call.give`); the runtime keeps it as the chat's file. A CSV starts with a byte order mark, so Excel reads Arabic as UTF-8. |\n| `archive_import` | 2 | Files in: a file handed to the call, or a document the person keeps in the `document` resource (`user_access: [create]`, the samples' file), validated whole before any note is written. A CSV may carry a byte order mark (Excel's \"CSV UTF-8\"). A note already in the notebook with the same title and content is skipped, so importing a file twice adds nothing. Reports what came in, in its own name, with the imported rows as a table. |\n| `sync_status` | 2 | Secrets: lists and reads the connection — `keys` readable, `values` encrypted. Reading a secret is `record.read` at level 2, so the function is level 2 too: a function's level is at least that of every runtime call it makes. With none kept it says so. |\n| `sync_push` | 3 | External and irreversible: above the chat's trust a person approves first. With no connection kept, the person is asked to fill it in on the resource's declared form. |\n\nAlso on show: two pinned pip dependencies carried inside the program,\nthe hosts it connects to (`network`, which for Note is none), JSON Schema\non every input and output, sample data a person can load in one step, and\nthe agent's own `instructions`.\n\n[`tests/test_note.py`](../../tests/test_note.py) runs every one of these\nfunctions in its program, over the standard's messages.\n\n## The scope holds on every function\n\n`notebook` is a scope a deployment's policy can narrow. A scope only\nprotects what every function binds: each function that touches notes\ntakes `notebook` and binds it, `notes_get` and a `notes_save` by ref\nincluded, and a ref whose note is in another notebook is answered as\nnot found. Had `notes_get` taken a ref alone, a policy that hides the\n\"hr\" notebook would hide nothing from anyone who has a ref.\n\n## Why the agent is `note` and the tool is `notes`\n\nA function's id is its tool's id and its method's name: `notes_save`.\nHad the tool been called `note` too, the agent would read `note` and\n`note_save` side by side — names people misremember. Names that stutter\nare worth one minute of thought at the start.\n\n## The one thing to get right before anything else\n\n`content` is a **string**, stored in **`keys`**. Both halves of that are\ndeliberate:\n\n- `keys` are plaintext, filterable and **scalar**. The body is kept\n  where a filter can reach it, and so it cannot be an object.\n- `values` are encrypted at rest and may hold objects, but cannot be\n  filtered on, and `record.list` never returns them. A notebook of\n  private notes could keep the body there and give up searching it.\n\nMeanwhile the sync connection keeps its `api_token` in `values` and its\n`base_url` in `keys` — exactly right, because a token is something you\nmust never show again and a hostname is how a person tells two\nconnections apart.\n\n## Order\n\nThe store lists records in the order they were written, and keeps no\ntime of a change: a `settings` order of `created` or `updated` both list\nthe newest written first.\n\n## The remote is simulated\n\n`sync_*` use a real secret but never make a network request: the digest\n`sync_push` returns is computed from the notes. That keeps the example\nsafe and deterministic while still exercising the whole secret path —\ninstalling it asks a deployment to trust nothing outside itself.\n\n## Copy it\n\n1. Copy this directory; give the copy a lowercase, stable id, the same\n   as the directory's name and `agent.id`.\n2. Rename `NoteAgent`: the program finds the one agent class in\n   `agents/<id>/agent.py`.\n3. Keep only the resources your agent genuinely needs, the narrowest\n   `calls` and level for every function.\n4. Write `instructions` for the model: which function to start with,\n   what never to invent, what to ask.\n5. Copy the tests beside it, make them about your agent, and run them.\n6. Build it (`publish/build.sh`), install it, use every function once,\n   and run the standard's checklist before publishing.\n"
+      "samples": {
+        "url": "note/3.0.0/samples.zip",
+        "digest": "sha256:f053286e766970d764c800959358bfd2c30eb2991383a67660a2fab90864bfcd",
+        "size": 1516
+      },
+      "readme": "# Note — the example agent\n\nA meeting ends and three decisions were made. Say so, and they are saved\nin the \"meetings\" notebook; next month, ask what was decided about the\noffice move and the note comes back. That is the whole domain — chosen to\nbe small enough that the *engine's rules* are the only thing to notice.\n\nThis agent exists to use **everything an agent's manifest can declare**\n(decentai's `docs/7-runtime/04-an-agents-manifest.md`). Read\n`manifest.json` top to bottom to learn what an agent may declare; read\nthe tools to see how little code each part needs.\n\n## Try\n\n- **Save a decision**: \"Save a note in the \"meetings\" notebook: we agreed to move to the new office in November and Dana leads the furniture order.\"\n- **Find what you wrote**: \"Find my notes about the Northlight chairs in the \"suppliers\" notebook and summarize them in three lines.\"\n- **Take a notebook with you**: \"Export the \"meetings\" notebook as a file I can download.\"\n\n## What each function is here to show\n\n| Function | Level | What it shows |\n|---|---|---|\n| `notes_save` | 1 | A write to the space: a `note` record made or changed, inside the notebook named. Uses `titlecase`, a dependency pinned in `requirements.txt` and carried inside the program. **`call.ask`**: when a note with the same title is already there, it asks the members whether to update it or keep both — before any write, and keeping both when nobody can answer. |\n| `notes_get` | 0 | A read by ref, inside the notebook named: a note of another notebook is not found. Optional output fields travel only when present, because what a function gives is checked against its `outputs`. |\n| `notes_find` | 0 | Safe on a schedule: no model, no question. Searches titles and contents, every word of the query in any case. Uses `humanize`. **`call.say`**: tells the members its matches as a table. Reads the member's one `settings` record and lists in the order it says. |\n| `notes_summarize` | 1 | **The model**: `call.model` reaches the session's model through the runtime; no key ever enters the agent's process. |\n| `archive_export` | 2 | Files out: the export is handed over through the file proxy (`call.give`) and shared with the space; the output names it by its id. A CSV starts with a byte order mark, so Excel reads Arabic as UTF-8. |\n| `archive_import` | 2 | Files in: a file named by its id (one a member attached, or one a call handed over, such as an export), read with `call.file` and checked whole before any note is written. A CSV may carry a byte order mark (Excel's \"CSV UTF-8\"). A note already in the notebook with the same title and content is skipped, so importing a file twice adds nothing. Reports what came in, in its own name, with the imported rows as a table. |\n| `sync_status` | 2 | Secrets: lists and reads the connection — `keys` readable, `values` encrypted. Level 2 because it reads a secret. With none kept it says so. |\n| `sync_push` | 3 | Outside the space and not to be taken back: above the session's level a member approves first. With no connection kept, the members are asked a question that makes the secret, with the fields its kind declares. |\n\nAlso on show: two pinned pip dependencies carried inside the program,\nthe hosts it connects to (`network_hosts`, which for Note is none, so it\nconnects to nothing), a JSON Schema on every input and output, sample\nrecords and a sample file a member can load in one step, and guidance\nfor the model written in the functions' descriptions — an agent has no\ninstructions of its own.\n\n[`tests/test_note.py`](../../tests/test_note.py) runs every one of these\nfunctions in its program, over the lines a run and its runtime write.\n\n## Every function stays inside its notebook\n\nEach function that touches notes takes `notebook`, and a ref whose note\nis in another notebook is answered as not found. Had `notes_get` taken a\nref alone, anyone with a ref could read a note of any notebook.\n\n## Why the agent is `note` and the tool is `notes`\n\nA function's id is its tool's id and its method's name: `notes_save`.\nHad the tool been called `note` too, the agent would read `note` and\n`note_save` side by side — names people misremember. Names that stutter\nare worth one minute of thought at the start.\n\n## The one thing to get right before anything else\n\n`content` is a **string**, stored in **`keys`**. Both halves of that are\ndeliberate:\n\n- `keys` are plaintext, searchable and **scalar**. The body is kept\n  where a search can reach it, and so it cannot be an object.\n- `values` are encrypted and may hold objects, but are never searched.\n  A notebook of private notes could keep the body there and give up\n  searching it.\n\nMeanwhile the sync connection keeps its `api_token` in `values` and its\n`base_url` in `keys` — exactly right, because a token is something you\nmust never show again and a host name is how a person tells two\nconnections apart.\n\n## Order\n\nRecords are listed in the order they were written, and no time of a\nchange is kept: a `settings` order of `created` or `updated` both list\nthe newest written first.\n\n## The remote is simulated\n\n`sync_*` use a real secret but never make a network request: the digest\n`sync_push` returns is computed from the notes. That keeps the example\nsafe and deterministic while still going through the whole secret path —\ninstalling it asks a deployment to trust nothing outside itself.\n\n## Copy it\n\n1. Copy this directory; give the copy a lowercase, stable id, the same\n   as the directory's name and the manifest's `agent_id`.\n2. Rename `NoteAgent`: the program finds the one agent class in\n   `agents/<id>/agent.py`.\n3. Keep only the kinds of records your agent genuinely needs, and the\n   lowest level for every function.\n4. Write the guidance for the model in each function's description:\n   when to use it, what never to invent, what to ask.\n5. Copy the tests beside it, make them about your agent, and run them.\n6. Build it (`publish/build.sh`), install it, use every function once,\n   and run the standard's checklist before publishing.\n"
     }
   ]
 }

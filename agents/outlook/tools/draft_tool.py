@@ -1,5 +1,5 @@
-"""Drafts: prepared in Outlook (a new message, a reply or reply-all that keeps the quoted history, a forward), chat
-files attached, recorded on the platform, and sent only on a separate level-3 call that Outlook confirms.
+"""Drafts: prepared in Outlook (a new message, a reply or reply-all that keeps the quoted history, a forward),
+files attached, kept as the agent's records, and sent only on a separate level-3 call that Outlook confirms.
 
 Graph's send answers 202 and nothing more, so a send is confirmed by reading the same message back: with immutable
 ids the draft keeps its id on its way to Sent Items, and ``isDraft`` turning false is Outlook saying it went."""

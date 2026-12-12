@@ -16,6 +16,13 @@ No external service. The model is used only to read notes and documents;
 every quote it returns is checked verbatim against the text. All date
 arithmetic is code.
 
+## Try
+
+- **What needs me**: "What is overdue, and what is due in the next week?"
+- **Before it renews**: "Our office lease renews on 1 March 2027 with 90 days' notice. Record it and tell me the last day I can give notice."
+- **From notes to tasks**: "Here are my meeting notes; pull out what I said I would do, with dates, and let me confirm them."
+- **Every month**: "Remind me to pay the office internet bill on the 5th of every month, starting 5 December 2026. High priority."
+
 ## Functions
 
 **Tasks** — obligations, and the action items read out of notes.
@@ -25,8 +32,8 @@ arithmetic is code.
 | `tasks_create` | 1 | A task, with owner and due only as given; a priority; repeating daily, weekly or monthly |
 | `tasks_update` | 1 | Status, owner, due, note, priority, repeat; done needs evidence, blocked needs a blocker; done on a repeating task makes the next one |
 | `tasks_list` | 0 | By owner, status, source, priority; due date first, then priority |
-| `tasks_overdue` | 0, schedulable | As of a date (today in the person's zone): overdue, due soon, blocked, unassigned, undated |
-| `extract_propose` | 1, uses the chat's model | Proposals from notes with verified quotes, commitment or suggestion, owner and date only when the notes give them, and each date reading said |
+| `tasks_overdue` | 0, for a schedule | As of a date (today in the person's zone): overdue, due soon, blocked, unassigned, undated |
+| `extract_propose` | 1, uses the session's model | Proposals from notes with verified quotes, commitment or suggestion, owner and date only when the notes give them, and each date reading said |
 | `extract_confirm` | 1 | Proposals the user agreed to become tasks; owner and due may be supplied now; unverified ones only when accepted; safe to repeat |
 | `extract_reject` | 1 | A proposal marked not wanted |
 
@@ -36,12 +43,12 @@ a licence, a passport or visa.
 
 | Function | Level | What it does |
 |---|---|---|
-| `agreements_extract` | 0, uses the chat's model | Reads a document's text; proposes the counterparty, dates, term, notice period and auto-renewal with verbatim clauses; names ambiguities and asks; records nothing |
+| `agreements_extract` | 0, uses the session's model | Reads a document's text; proposes the counterparty, dates, term, notice period and auto-renewal with verbatim clauses; names ambiguities and asks; records nothing |
 | `agreements_create` | 1 | Records it with its clauses; derives the renewal and notice deadlines; says what is still to ask |
 | `agreements_get` | 0 | One renewal with its clauses, deadlines and decisions |
 | `agreements_update` | 1 | Changes dates, notice period or basis, owner, auto-renewal, value, note; recomputes and moves the open deadlines |
 | `agreements_set_status` | 1 | Renewed or cancelled (each needs evidence and a name; renewed also the new renewal date), or expired |
-| `deadlines_upcoming` | 0, schedulable | What is due or passed within a window, what awaits a decision, what cannot be computed |
+| `deadlines_upcoming` | 0, for a schedule | What is due or passed within a window, what awaits a decision, what cannot be computed |
 | `deadlines_add` | 1 | A further deadline: warranty end, expiry, review, custom |
 | `deadlines_complete` | 1 | Records a deadline acted on, with evidence; never cancels anything |
 | `decisions_record` | 1 | The intended decision (renew, cancel, renegotiate), by whom and when |
@@ -51,7 +58,7 @@ Records: `task` and `agreement` (both editable on the page), `extraction`
 
 ## Proposals are not tasks
 
-`extract_propose` asks the chat's model for the action items and, for
+`extract_propose` asks the session's model for the action items and, for
 each, the exact passage that states it. Then the code checks:
 
 - the quote must appear verbatim in the notes, or the proposal is marked
@@ -146,7 +153,7 @@ maintenance contract whose notice was due by 2 August 2026.
 - Business days follow the renewal's `work_week`: Monday to Friday by
   default, or Sunday to Thursday; public holidays are not known.
 - Notice periods in months are reported as ambiguous, not converted.
-- Extraction quality depends on the chat's model; the checks catch a
+- Extraction quality depends on the session's model; the checks catch a
   misquote, an invented name and an ambiguous date, not a missed item.
 - Documents are read from supplied text (use the Documents agent for PDF
   and Word); scanned pages without a text layer cannot be read.

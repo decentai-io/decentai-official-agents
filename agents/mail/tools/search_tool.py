@@ -191,12 +191,12 @@ class SearchTool(ToolBase):
         if not raw:
             return {"error": "The attachment is empty.", "kind": "invalid"}, "error"
         if len(raw) > FILE_MOST:
-            return {"error": f"“{filename}” is {human_size(len(raw))}, and a file in the chat is at most "
+            return {"error": f"“{filename}” is {human_size(len(raw))}, and a file handed over is at most "
                              f"{human_size(FILE_MOST)}. It was not saved. Nothing is wrong with the message; open it "
                              f"in the mail program, or ask the sender for a link.",
                     "kind": "too_large", "size": len(raw), "limit": FILE_MOST}, "error"
         await call.progress(f"Saving {filename} ({human_size(len(raw))})")
-        return {"file_ref": call.give(filename, raw), "filename": filename, "size": len(raw)}, "success"
+        return {"file_id": call.give(filename, raw), "filename": filename, "size": len(raw)}, "success"
 
 
 class FoldersTool(ToolBase):

@@ -8,6 +8,15 @@ A work or school (Microsoft 365) account's Teams over Microsoft Graph. A persona
 every function says so before anything is asked of Microsoft. It rides the same Microsoft connection as every other
 Microsoft agent; several accounts may be connected, and every function takes `account`.
 
+## Try
+
+- **What did I miss**: "What did I miss on Teams today?"
+- **Catch up**: "What did Dana say in our Teams chat?"
+- **Answer it**: "Tell Dana on Teams the drawings are coming Thursday."
+- **Did they answer**: "Has Dana replied to what I sent her on Teams?"
+- **Post to a channel**: "Post in the Showroom channel that Northlight now deliver on the 24th, and mention Omar."
+- **Watch my chats**: "Tell me whenever a new Teams chat message arrives."
+
 ## Functions
 
 | Function | Level | What it does |
@@ -22,7 +31,7 @@ Microsoft agent; several accounts may be connected, and every function takes `ac
 | `channels_read`, `channels_replies` | 0 | A channel's posts and a post's replies (needs an administrator's consent, below) |
 | `channels_post`, `channels_reply` | 3 | A post (with subject and @mentions), or a reply in a post's thread |
 | `watches_start` | 1 | Watch one chat, or every chat, for new messages from others |
-| `watches_check` | 1 | Schedulable: each new message since the last check, once |
+| `watches_check` | 1 | Put on a schedule: each new message since the last check, once |
 | `watches_list`, `watches_close` | 0, 1 | The watches, and stopping one for good |
 
 Records: `sent` (every attempt, where it went, and what became of it; the words and recipients encrypted) and
@@ -35,7 +44,7 @@ Records: `sent` (every attempt, where it went, and what became of it; the words 
   words to the same place after an unknown attempt are looked for in the chat first; if they are not there, they go
   only when the person says to send them again.
 - **Times fit the call.** Each request has its own timeout and Microsoft's "busy, wait" (429) is waited out within a
-  cap, so a function answers before the platform's clock runs out.
+  cap, so a function answers before its call's time runs out.
 - **Text in, text out.** Teams returns HTML; it is read as text. Plain messages go as text; a message with mentions
   goes as HTML, escaped.
 

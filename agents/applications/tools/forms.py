@@ -44,7 +44,7 @@ def parse_date(text: Any) -> Optional[date]:
 
 
 def load_forms() -> Dict[str, Dict[str, Any]]:
-    """Every form in the folder, checked. A broken form is a FormError
+    """Every form in the directory, checked. A broken form is a FormError
     naming the file and the fault; the agent refuses rather than asks
     questions it cannot check."""
     forms: Dict[str, Dict[str, Any]] = {}

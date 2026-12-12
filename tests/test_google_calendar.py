@@ -7,7 +7,6 @@ import json
 from datetime import timedelta
 
 import pytest
-import yaml
 
 from tests.gcal_stub import GoogleStub
 from tests.harness import ROOT, Chat, Records, probe, run
@@ -63,7 +62,7 @@ class TestThePackage:
     def test_ready_names_every_function(self, agents):
         assert probe(agents["google_calendar"]) == []
 
-    def test_levels_and_the_one_schedulable_function(self, agents):
+    def test_levels_and_the_one_function_run_on_a_schedule(self, agents):
         manifest = agents["google_calendar"].manifest
         levels = {f["id"]: f["level"] for f in manifest["functions"]}
         assert levels == {
@@ -73,21 +72,20 @@ class TestThePackage:
             "tasks_get": 0, "tasks_create": 2, "tasks_update": 2, "tasks_complete": 2, "tasks_reopen": 2,
             "tasks_move": 2, "tasks_delete": 3, "watches_create": 1, "watches_check": 1, "watches_list": 0,
             "watches_close": 1}
-        schedulable = [f for f in manifest["functions"] if f.get("schedulable")]
-        assert [f["id"] for f in schedulable] == ["watches_check"]
-        assert "model" not in schedulable[0]["calls"]
-        assert manifest["agent"]["version"] == "2.0.0"
-        assert len(manifest["agent"]["instructions"]) <= 4000 and len(manifest["agent"]["examples"]) <= 6
+        on_a_schedule = [f for f in manifest["functions"] if "on a schedule" in f["description"]]
+        assert [f["id"] for f in on_a_schedule] == ["watches_create", "watches_check"]
+        assert manifest["agent_version"] == "3.0.0" and len(manifest["agent_description"]) <= 1024
         for function in manifest["functions"]:
             assert "account" in function["inputs"]["properties"], function["id"]
+            assert len(function["description"]) <= 1024, function["id"]
 
     def test_the_shared_google_secret_for_several_accounts(self, agents):
         manifest = agents["google_calendar"].manifest
-        secret = manifest["resources"]["secrets"][0]
-        assert secret["id"] == "google" and secret["binding"] == {"cardinality": "many", "required": True}
+        [secret] = manifest["records"]["secrets"]
+        assert secret["id"] == "google" and secret["oauth"]["provider"] == "google"
         assert {"https://www.googleapis.com/auth/calendar", "https://www.googleapis.com/auth/tasks"} <= set(
             secret["oauth"]["scopes"])
-        assert set(manifest["network"]["hosts"]) == {"www.googleapis.com", "tasks.googleapis.com"}
+        assert set(manifest["network_hosts"]) == {"www.googleapis.com", "tasks.googleapis.com"}
 
     def test_each_api_has_its_own_host_and_a_test_root_serves_both(self):
         from agents.google_calendar.tools.common import over
@@ -146,7 +144,7 @@ class TestAccounts:
     def test_an_expired_token_says_reconnect(self, agents, google):
         ex, _ = chat(google, token="expired")
         result, status = invoke(agents, ex, "events_list", {"time_min": "2026-09-07"})
-        assert status == "error" and result["kind"] == "auth" and "reconnect" in result["error"]
+        assert status == "error" and "reconnect" in result["error"]
 
 
 # -- reading the calendar --------------------------------------------------------------------------------------------
@@ -200,7 +198,7 @@ class TestReading:
         assert [e["summary"] for e in first["events"] + second["events"]] == ["Ops stand-up", "Supplier call"]
         assert "next_page_token" not in second
         result, status = invoke(agents, ex, "events_list", {**window, "page_token": "made-up"})
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "Invalid page token" in result["error"]
 
     def test_get_shows_real_responses(self, agents, google):
         ex, _ = chat(google)
@@ -312,7 +310,7 @@ class TestBooking:
         google.me.add_event("Booked meanwhile", pick["start"], pick["end"])
         result, status = invoke(agents, ex, "events_book", {"summary": "Too late", "proposal_ref":
                                                             pick["proposal_ref"]}, level=3)
-        assert status == "error" and result["kind"] == "conflict" and "no longer free" in result["error"]
+        assert status == "error" and "no longer free" in result["error"]
         assert google.sent("POST", "/events") == []
         booked = ok(invoke(agents, ex, "events_book", {"summary": "Anyway", "proposal_ref": pick["proposal_ref"],
                                                         "book_anyway": True}, level=3))
@@ -361,7 +359,7 @@ class TestChanging:
         google.me.events[ME][google.me.standup]["end"]["dateTime"] = f"2026-09-07T08:00:00{TZ}"
         result, status = invoke(agents, ex, "events_update", {"event_id": google.me.standup, "summary": "x"},
                                 level=3)
-        assert status == "error" and result["kind"] == "invalid" and "time range is empty" in result["error"]
+        assert status == "error" and "time range is empty" in result["error"]
 
     def test_one_occurrence_of_a_series_moves_alone(self, agents, google):
         series = google.me.add_event("Weekly review", f"2026-09-01T16:00:00{TZ}", f"2026-09-01T16:30:00{TZ}",
@@ -388,7 +386,7 @@ class TestChanging:
         ex, _ = chat(google)
         result, status = invoke(agents, ex, "events_update", {"event_id": invite, "start": "2026-09-09T12:00"},
                                 level=3)
-        assert status == "error" and result["kind"] == "denied" and DANA in result["error"]
+        assert status == "error" and "Only the organiser" in result["error"] and DANA in result["error"]
         assert google.sent("PATCH") == []
         answered = ok(invoke(agents, ex, "events_respond", {"event_id": invite, "response": "tentative"}, level=3))
         assert answered["response"] == "tentative" and answered["organizer"] == DANA
@@ -429,7 +427,7 @@ class TestBusyGoogle:
         ex, _ = chat(google)
         google.throttle = [(403, "userRateLimitExceeded")] * 8
         result, status = invoke(agents, ex, "lists_list")
-        assert status == "error" and result["kind"] == "rate"
+        assert status == "error" and "Google is busy" in result["error"]
 
 
 # -- tasks -------------------------------------------------------------------------------------------------------
@@ -481,7 +479,7 @@ class TestTasks:
         again = ok(invoke(agents, ex, "tasks_reopen", {"list_id": me.office, "task_id": made["task_id"]}, level=2))
         assert again["status"] == "needsAction" and "completed" not in again
         result, status = invoke(agents, ex, "tasks_create", {"title": "x", "due": "2026-02-30"}, level=2)
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "due must be YYYY-MM-DD" in result["error"]
 
     def test_subtasks_and_moves(self, agents, google):
         me = google.me
@@ -496,7 +494,7 @@ class TestTasks:
         assert moved["list_id"] == me.office and "parent" not in moved
         assert google.sent("POST", "/move")[-1][1] == {"destinationTasklist": me.office}
         result, status = invoke(agents, ex, "tasks_move", {"task_id": me.done, "parent": me.quote}, level=2)
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "can't be nested" in result["error"]
 
     def test_deleting_needs_the_chats_trust(self, agents, google):
         me = google.me
@@ -624,11 +622,11 @@ class TestWatches:
     def test_a_bad_since_is_refused_and_records_nothing(self, agents, google):
         ex, provider = chat(google)
         result, status = invoke(agents, ex, "watches_create", {"since": "yesterday"})
-        assert status == "error" and result["kind"] == "invalid" and "watch" not in provider.data
+        assert status == "error" and "since must be ISO 8601" in result["error"] and "watch" not in provider.data
 
 
-def test_the_manifest_is_valid_yaml_with_unique_function_ids():
-    manifest = yaml.safe_load((ROOT / "google_calendar" / "manifest.yaml").read_text(encoding="utf-8"))
+def test_the_manifest_is_valid_json_with_unique_function_ids():
+    manifest = json.loads((ROOT / "google_calendar" / "manifest.json").read_text(encoding="utf-8"))
     ids = [f["id"] for f in manifest["functions"]]
     assert len(ids) == len(set(ids)) <= 100
     assert timedelta(seconds=max(f.get("timeout_seconds", 60) for f in manifest["functions"])) <= timedelta(

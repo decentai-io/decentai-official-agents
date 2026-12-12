@@ -3,7 +3,7 @@ pictures, a Word file's pictures.
 
 A PDF page is rendered to an image with pdfium. Every picture goes to the model as a JPEG or PNG of at most
 ``SIDE`` pixels on its longer side and under 5 MiB, one picture per model call, so what it read is tied to its page.
-What came back is kept for this chat's process, by the file's digest, so a page is read once.
+What came back is kept for this run, by the file's digest, so a page is read once.
 
 What the model read off a picture is never a quote from the file's text: it is marked ``from_picture`` wherever it
 is shown, and a refusal or a reading cut short is said, never passed off as the page being blank.
@@ -48,7 +48,7 @@ class Reading:
         return not self.text.strip() or self.text.strip() == NO_TEXT
 
 
-#: What was read in this chat's process: (file digest, mode, page, picture) -> Reading.
+#: What was read in this run: (file digest, mode, page, picture) -> Reading.
 READ: Dict[Tuple[str, str, int, int], Reading] = {}
 
 
@@ -186,7 +186,7 @@ async def _asked(call, picture: bytes, mode: str, label: str) -> Reading:
 
 
 def cached(loaded, number: int, mode: str = "transcribe") -> List[Tuple[str, Reading]]:
-    """What was already read off a page's pictures in this chat, if anything."""
+    """What was already read off a page's pictures in this run, if anything."""
     digest, found, index = loaded.digest, [], 1
     while (digest, mode, number, index) in READ:
         found.append((f"{loaded.unit} {number}", READ[(digest, mode, number, index)]))

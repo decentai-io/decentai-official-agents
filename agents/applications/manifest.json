@@ -1,0 +1,809 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "applications",
+  "agent_name": "Applications",
+  "agent_version": "2.0.0",
+  "agent_description": "A guided application: the questions asked one at a time, each answer and document checked as it arrives, the whole kept until it is submitted on the person's word. Forms are files this agent carries. Use it when someone wants to submit, continue or check an application on one of its forms (forms_list). Never invent an answer, a date or a document; a problem the agent reports is for the person to fix. Submitting records the application here and sends it nowhere: say so.",
+  "functions": [
+    {
+      "id": "forms_list",
+      "name": "List Forms",
+      "description": "The forms available: id, title, what each is for, and its steps in order with their kinds.",
+      "level": 0,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "forms"
+        ],
+        "properties": {
+          "forms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "applications_list",
+      "name": "List Applications",
+      "description": "The person's applications, with their form, status and progress.",
+      "level": 0,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "submitted",
+              "withdrawn"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "applications"
+        ],
+        "properties": {
+          "applications": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "application_ref": {
+                  "type": "string"
+                },
+                "form": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "progress": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "applications_start",
+      "name": "Start An Application",
+      "description": "Start an application on a form (by form id, from forms_list). Returns the record and the first step to ask. Then drive it with applications_step, called again until it says done.",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "form"
+        ],
+        "properties": {
+          "form": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "application_ref",
+          "title",
+          "next"
+        ],
+        "properties": {
+          "application_ref": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "next": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "applications_next",
+      "name": "Next Step",
+      "description": "What to ask next: the first step without an answer — its field, label, kind, choices and whether it is required — with how many remain. done is true when nothing is left to ask.",
+      "level": 0,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "application_ref"
+        ],
+        "properties": {
+          "application_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "done",
+          "remaining"
+        ],
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "remaining": {
+            "type": "integer"
+          },
+          "step": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "applications_answer",
+      "name": "Record An Answer",
+      "description": "Record the person's answer to one step, checked against the form: a date must be YYYY-MM-DD and obey the form's date rules, a number its bounds, a choice one of those offered. An empty value skips an optional step. Use it when the person already gave the answer in the conversation, instead of asking again. Refused answers come back with their problems and nothing recorded. A changed answer runs again every rule that reads it: a later answer or document it breaks is reopened (listed in reopened, with why); ask it again.",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "application_ref",
+          "field"
+        ],
+        "properties": {
+          "application_ref": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "accepted",
+          "problems"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "value": {
+            "type": "string"
+          },
+          "reopened": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "next": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "applications_attach",
+      "name": "Attach A Document",
+      "description": "Attach a document, by its file id, to a document step: use it for a file the person already attached, instead of asking again. Checked for type and size, a PDF for its pages and text, and, where the form says what to read from it, read by the model and held to the form's rules. What was read comes back marked verified (found in the page's text) or assumed (a reading the text could not confirm, or a photo). A rule decides only on a verified value: an assumed date is put to the person to confirm, and refused if they don't. Once accepted, the file's id is kept with the application.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "application_ref",
+          "field",
+          "file_ref"
+        ],
+        "properties": {
+          "application_ref": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id: one the person attached."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "accepted",
+          "problems"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "document": {
+            "type": "object"
+          },
+          "next": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "applications_step",
+      "name": "Ask The Next Step",
+      "description": "Ask the person the next step itself, as a question with choices, or one that takes a file for a document; then check and record what they answered, exactly as applications_answer and applications_attach do, and report what came of it. Call again until done; an answer refused comes back with its problems so the person can try again. declined is true when the person chose not to answer: nothing was recorded; stop and say so, and don't ask again.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "application_ref"
+        ],
+        "properties": {
+          "application_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "done",
+          "accepted",
+          "problems",
+          "remaining"
+        ],
+        "properties": {
+          "done": {
+            "type": "boolean"
+          },
+          "field": {
+            "type": "string"
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "declined": {
+            "type": "boolean"
+          },
+          "reopened": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "remaining": {
+            "type": "integer"
+          },
+          "next": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "applications_review",
+      "name": "Review",
+      "description": "The whole application: every answer and document so far, what is still missing, and whether it is ready to submit. Call it before applications_submit.",
+      "level": 0,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "application_ref"
+        ],
+        "properties": {
+          "application_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "ready",
+          "status",
+          "answers",
+          "documents",
+          "missing"
+        ],
+        "properties": {
+          "ready": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reference": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "applications_submit",
+      "name": "Submit",
+      "description": "Submit a ready application: it is closed to changes and given a reference. The person's own final step: never call it before applications_review says ready; refused while anything required is missing or an answer no longer holds. It is recorded here and sent nowhere (an example agent has no one to send it to): say so. So it is level 1, a change inside the space.",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "application_ref"
+        ],
+        "properties": {
+          "application_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "reference",
+          "submitted_at",
+          "sent_to"
+        ],
+        "properties": {
+          "reference": {
+            "type": "string"
+          },
+          "submitted_at": {
+            "type": "string"
+          },
+          "sent_to": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "applications_withdraw",
+      "name": "Withdraw",
+      "description": "Withdraw a draft application; it is kept, closed, and can be read but not continued.",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "application_ref"
+        ],
+        "properties": {
+          "application_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "records": {
+    "data": [
+      {
+        "id": "application",
+        "name": "Application",
+        "description": "One application on one form: where it stands, and the reference it received when submitted. Its answers and documents are records of their own.",
+        "fields": [
+          {
+            "id": "form",
+            "type": "string",
+            "name": "Form",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "name": "Title",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "draft",
+              "submitted",
+              "withdrawn"
+            ]
+          },
+          {
+            "id": "progress",
+            "type": "string",
+            "name": "Progress",
+            "storage": "keys"
+          },
+          {
+            "id": "reference",
+            "type": "string",
+            "name": "Reference",
+            "storage": "keys"
+          },
+          {
+            "id": "submitted_at",
+            "type": "string",
+            "name": "Submitted At",
+            "storage": "keys"
+          }
+        ]
+      },
+      {
+        "id": "answer",
+        "name": "Answer",
+        "description": "One answer on one application — the step it answers and the value as checked. The value is the person's data (a name, an employee number, a date), kept encrypted in values.",
+        "fields": [
+          {
+            "id": "application",
+            "type": "string",
+            "name": "Application",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "field",
+            "type": "string",
+            "name": "Step",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "label",
+            "type": "string",
+            "name": "Question",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "value",
+            "type": "string",
+            "name": "Answer",
+            "storage": "values"
+          },
+          {
+            "id": "skipped",
+            "type": "select",
+            "name": "Skipped",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "no",
+              "yes"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "attachment",
+        "name": "Attached Document",
+        "description": "One document on one application: the step it answers, the id of the document's file, what was checked, and what the model read from it (verified on the page, confirmed by the person, assumed or missing, field by field). The file's name and what was read are the person's data, kept encrypted in values.",
+        "fields": [
+          {
+            "id": "application",
+            "type": "string",
+            "name": "Application",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "field",
+            "type": "string",
+            "name": "Step",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "label",
+            "type": "string",
+            "name": "Question",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "file_ref",
+            "type": "string",
+            "name": "File id",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "filename",
+            "type": "string",
+            "name": "Filename",
+            "storage": "values",
+            "required": true
+          },
+          {
+            "id": "type",
+            "type": "string",
+            "name": "Type",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "size",
+            "type": "number",
+            "name": "Size",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "pages",
+            "type": "number",
+            "name": "Pages",
+            "storage": "keys"
+          },
+          {
+            "id": "read",
+            "type": "string",
+            "name": "Read",
+            "storage": "values"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -7,7 +7,7 @@ What is OneDrive's own:
   ``drives/{driveId}/items/{id}``, never ``me/drive/items``. Search and shared-with-me hand both ids on.
 - **A download never carries the token.** Graph gives each file a pre-authenticated ``@microsoft.graph.downloadUrl``
   on another host (SharePoint, ``*.files.1drv.com``, ``my.microsoftpersonalcontent.com``; a PDF conversion on
-  ``*-mediap.svc.ms``). It is fetched with no Authorization header, held to the chat's file size; failing that,
+  ``*-mediap.svc.ms``). It is fetched with no Authorization header, held to FILE_MOST; failing that,
   ``/content`` is asked and its redirect followed, again without the token.
 - **An upload is one PUT under 4 MiB, else an upload session:** fragments of a multiple of 320 KiB, PUT to the
   session's own address with no token, resumed from ``nextExpectedRanges`` when one is lost.
@@ -396,8 +396,8 @@ def permission_row(permission: dict[str, Any]) -> dict[str, Any]:
 
 
 def too_large(name: str, size: int, link: str) -> tuple[dict[str, Any], str]:
-    """The refusal of a file bigger than a chat file may be, with its size and the way to it instead."""
-    return {"error": f"'{name}' is {human_size(size)}; at most {human_size(FILE_MOST)} can be brought into the chat, "
+    """The refusal of a file bigger than FILE_MOST, with its size and the way to it instead."""
+    return {"error": f"'{name}' is {human_size(size)}; at most {human_size(FILE_MOST)} can be handed over as a file, "
                      f"so it was not downloaded. Open it at its link instead.",
             "kind": "too_large", "size": size, "most": FILE_MOST, **({"link": link} if link else {})}, "error"
 

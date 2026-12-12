@@ -1,0 +1,1347 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "teams",
+  "agent_name": "Microsoft Teams",
+  "agent_version": "3.0.0",
+  "agent_description": "Your Microsoft Teams (work or school account) through the assistant. Catch up on what you missed, read a chat or a channel, see whether someone answered, and send a message, post to a channel or reply in one on your go-ahead. A watch, run on a schedule, hands on each new chat message once. It works only with a work or school account: for a personal Microsoft account every function says so, and you pass that on. Several accounts may be connected: pass account (the address) when the person names one or the agent says several are connected. Ids come from this agent's answers: pass them on unchanged, and never invent one.",
+  "network_hosts": [
+    "graph.microsoft.com"
+  ],
+  "functions": [
+    {
+      "id": "account_status",
+      "name": "Teams Status",
+      "description": "Confirm the connection, say whose account it is, and whether it can use Teams (work or school only).",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "connected",
+          "email"
+        ],
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "chats_list",
+      "name": "List Chats",
+      "description": "The account's chats, most recent message first (one-to-one, group and meeting chats), each with who is in it, its last message and whether it is unread. with narrows to chats with that person (address or name). next_page_token continues. Find a chat_id here: never invent one.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "with": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "chats"
+        ],
+        "properties": {
+          "chats": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "chats_read",
+      "name": "Read Chat",
+      "description": "A chat (by chat_id) read as text, oldest first, system notices left out; up to 200 at once. next_page_token reads the messages before them.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "chat_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "chat_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 30
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "chat_id",
+          "messages"
+        ],
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "chats_missed",
+      "name": "What Did I Miss",
+      "description": "\"What did I miss\": chats with messages from others in the last hours (24 by default): unread ones only, unless unread_only is false. Each chat with how many new messages and what they said, counted and read here.",
+      "level": 0,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "hours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168,
+            "default": 24
+          },
+          "unread_only": {
+            "type": "boolean",
+            "default": true
+          },
+          "max_chats": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "default": 10
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "since",
+          "chats"
+        ],
+        "properties": {
+          "since": {
+            "type": "string"
+          },
+          "unread_only": {
+            "type": "boolean"
+          },
+          "chats": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "chats_not_read": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "chats_send",
+      "name": "Send Chat Message",
+      "description": "Send text to a chat (chat_id), or to one person by their email address (to): their one-to-one chat, found or started. Resolve a name to an address first, from chats_list or by asking. mention (addresses or names of people in the chat) makes @mentions. Others see it: only on the person's go-ahead. Show them the exact text and where it goes, and never send what they did not see. One request, never retried: status unknown means no answer came back; say so, and have the person check Teams before anything is sent again. The same words to the same place after an unknown send are refused unless the person says to send them again (again true).",
+      "level": 3,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "chat_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "to": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "mention": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "again": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "status",
+          "sent_ref",
+          "chat_id"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "unknown"
+            ]
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "sent_ref": {
+            "type": "string"
+          },
+          "chat_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "sent_at": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "chats_replies",
+      "name": "Replies",
+      "description": "Whether anyone answered a message this agent sent (sent_ref, from the send's answer): a chat message, a channel post or a channel reply; and what they said.",
+      "level": 0,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sent_ref"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "sent_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "replied",
+          "replies"
+        ],
+        "properties": {
+          "replied": {
+            "type": "boolean"
+          },
+          "chat_id": {
+            "type": "string"
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "teams_list",
+      "name": "List Teams",
+      "description": "The teams the account is a member of: each team_id for channels_list.",
+      "level": 0,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "teams"
+        ],
+        "properties": {
+          "teams": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "channels_list",
+      "name": "List Channels",
+      "description": "A team's channels.",
+      "level": 0,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "team_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "team_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "channels"
+        ],
+        "properties": {
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "channels_read",
+      "name": "Read Channel",
+      "description": "A channel's latest posts as text, oldest first; next_page_token reads further back. Needs a permission only an administrator can grant: when refused, say that, and that posting still works.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "team_id",
+          "channel_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "team_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "channel_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 20
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "properties": {
+          "team_id": {
+            "type": "string"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "channels_replies",
+      "name": "Read Channel Replies",
+      "description": "Every reply to one channel post, oldest first. Needs a permission only an administrator can grant: when refused, say that, and that posting still works.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "team_id",
+          "channel_id",
+          "message_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "team_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "channel_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "message_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "replies"
+        ],
+        "properties": {
+          "message_id": {
+            "type": "string"
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "channels_post",
+      "name": "Post to Channel",
+      "description": "Post text, with an optional subject, to a team's channel; mention @mentions people found in the account's chats. Others see it: only on the person's go-ahead. Show them the exact text and where it goes, and never send what they did not see. One request, never retried: status unknown means no answer came back; say so, and have the person check Teams before anything is sent again. The same words to the same place after an unknown send are refused unless the person says to send them again (again true).",
+      "level": 3,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "team_id",
+          "channel_id",
+          "text"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "team_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "channel_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "mention": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "again": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "status",
+          "sent_ref"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "unknown"
+            ]
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "sent_ref": {
+            "type": "string"
+          },
+          "chat_id": {
+            "type": "string"
+          },
+          "team_id": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "sent_at": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "channels_reply",
+      "name": "Reply in Channel",
+      "description": "Reply to a channel post (message_id) in its thread; mention makes @mentions. Others see it: only on the person's go-ahead. Show them the exact text and where it goes, and never send what they did not see. One request, never retried: status unknown means no answer came back; say so, and have the person check Teams before anything is sent again. The same words to the same place after an unknown send are refused unless the person says to send them again (again true).",
+      "level": 3,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "team_id",
+          "channel_id",
+          "message_id",
+          "text"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "team_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "channel_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "message_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "mention": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "again": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "status",
+          "sent_ref"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "unknown"
+            ]
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "sent_ref": {
+            "type": "string"
+          },
+          "chat_id": {
+            "type": "string"
+          },
+          "team_id": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "sent_at": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_start",
+      "name": "Watch Chats",
+      "description": "Start watching one chat (chat_id) or every chat (none) for new messages from others, from now. Start it once (never a second watch for the same request), then put watches_check on a schedule.",
+      "level": 1,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "chat_id": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref",
+          "kind",
+          "since"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_check",
+      "name": "New Chat Messages",
+      "description": "Every new message from others since the last check, for every active watch (or one, by watch_ref), oldest first, each once. A watch that fails is listed in problems and keeps its place; one whose chat is gone is closed. Safe to put on a schedule: a run with nothing in messages has nothing to report.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "watch_ref": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "checked",
+          "messages",
+          "problems",
+          "closed",
+          "more"
+        ],
+        "properties": {
+          "checked": {
+            "type": "integer"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "closed": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_list",
+      "name": "List Watches",
+      "description": "The chat watches, active ones unless include_closed.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "include_closed": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watches"
+        ],
+        "properties": {
+          "watches": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_close",
+      "name": "Stop a Watch",
+      "description": "Stop a watch for good; a scheduled check hears nothing more from it.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "watch_ref"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref",
+          "closed"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "records": {
+    "secrets": [
+      {
+        "id": "microsoft",
+        "name": "Microsoft Account",
+        "description": "A Microsoft account, work, school or personal, connected by signing in. Every Microsoft agent in the catalog asks for the same permissions, so one saved account can be granted to each of them. The platform keeps and refreshes the tokens; this agent receives a short-lived access token and the address. An account connected before this version needs one reconnect to add the new permissions. api_base_url is for tests only; leave it empty.",
+        "fields": [
+          {
+            "id": "api_base_url",
+            "type": "string",
+            "name": "API Base URL (tests only)",
+            "storage": "keys"
+          }
+        ],
+        "oauth": {
+          "provider": "microsoft",
+          "authorize_url": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+          "token_url": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+          "scopes": [
+            "openid",
+            "email",
+            "offline_access",
+            "User.Read",
+            "Mail.ReadWrite",
+            "Mail.Send",
+            "MailboxSettings.Read",
+            "Calendars.ReadWrite",
+            "Files.ReadWrite.All",
+            "Chat.ReadWrite",
+            "Team.ReadBasic.All",
+            "Channel.ReadBasic.All",
+            "ChannelMessage.Send",
+            "Tasks.ReadWrite"
+          ],
+          "identity": {
+            "url": "https://graph.microsoft.com/v1.0/me",
+            "field": "userPrincipalName"
+          }
+        }
+      }
+    ],
+    "data": [
+      {
+        "id": "sent",
+        "name": "Sent Message",
+        "description": "Every chat message, channel post and channel reply this agent tried to send, where, and what became of it: sending (asked, no answer yet), sent, unknown (no answer came), failed (refused; nothing was sent).",
+        "fields": [
+          {
+            "id": "kind",
+            "type": "select",
+            "name": "Kind",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "chat",
+              "channel",
+              "reply"
+            ]
+          },
+          {
+            "id": "chat_id",
+            "type": "string",
+            "name": "Chat or Channel ID",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "team_id",
+            "type": "string",
+            "name": "Team ID",
+            "storage": "keys"
+          },
+          {
+            "id": "parent_id",
+            "type": "string",
+            "name": "Replied To",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "sending",
+              "sent",
+              "unknown",
+              "failed"
+            ]
+          },
+          {
+            "id": "digest",
+            "type": "string",
+            "name": "Words Fingerprint",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "attempted_at",
+            "type": "string",
+            "name": "Attempted At",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys"
+          },
+          {
+            "id": "message_id",
+            "type": "string",
+            "name": "Message ID",
+            "storage": "keys"
+          },
+          {
+            "id": "sent_at",
+            "type": "string",
+            "name": "Sent At",
+            "storage": "keys"
+          },
+          {
+            "id": "to",
+            "type": "string",
+            "name": "To",
+            "storage": "values",
+            "required": true
+          },
+          {
+            "id": "text",
+            "type": "string",
+            "name": "Text",
+            "storage": "values",
+            "required": true
+          },
+          {
+            "id": "link",
+            "type": "string",
+            "name": "Link",
+            "storage": "values"
+          }
+        ]
+      },
+      {
+        "id": "watch",
+        "name": "Chat Watch",
+        "description": "A chat, or every chat, watched for new messages, and how far it has been read.",
+        "fields": [
+          {
+            "id": "kind",
+            "type": "select",
+            "name": "Kind",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "chat",
+              "chats"
+            ]
+          },
+          {
+            "id": "chat_id",
+            "type": "string",
+            "name": "Chat ID",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "active",
+              "closed"
+            ]
+          },
+          {
+            "id": "cursor",
+            "type": "string",
+            "name": "Read Up To",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "values"
+          }
+        ]
+      }
+    ]
+  }
+}

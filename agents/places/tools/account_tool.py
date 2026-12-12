@@ -3,8 +3,8 @@ from standard.http import HttpError
 
 from .maps_api import Maps
 
-NO_KEY = ("No Google Maps Platform key is granted to this agent: an administrator adds one on the agent's "
-          "Credentials tab")
+NO_KEY = ("No Google Maps Platform key is kept for this agent: a member gives one when the agent asks for it, or "
+          "makes one as a secret for this agent")
 
 
 async def client_for(call):

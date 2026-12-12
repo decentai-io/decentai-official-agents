@@ -1,5 +1,5 @@
 """The Documents agent (2.0.0, the Presentations agent merged in), its program started and spoken to in the
-standard's messages. The fixtures are files the agent produces itself (Word, PDF, PowerPoint), files built here with
+lines a run and its runtime write. A file reaches it by its id, as bytes alone. The fixtures are files the agent produces itself (Word, PDF, PowerPoint), files built here with
 the same libraries (a deck with a chart and a picture, an encrypted PDF), and hand-written PDFs: a page with no text
 layer (a scan, as far as a reader can tell) and a form with a text field and a checkbox.
 
@@ -175,7 +175,7 @@ class TestProducing:
         ex, provider = make()
         result, status = invoke(agents, ex, "produce_pdf", {"filename": "x", "title": "Menu 菜单",
                                                             "sections": [{"paragraphs": ["hello"]}]})
-        assert status == "error" and result["kind"] == "invalid" and "菜" in result["error"]
+        assert status == "error" and "菜" in result["error"]
         assert not provider.data.get("output")
 
     def test_an_arabic_word_file_runs_right_to_left(self, agents):
@@ -200,20 +200,26 @@ class TestProducing:
         assert status == "error" and result.get("denied") is True
 
     def test_word_to_pdf_is_not_offered(self, agents):
-        instructions = agents["documents"].manifest["agent"]["instructions"]
-        assert "Converting a Word file to PDF with its layout is not offered" in instructions
+        said = agents["documents"].manifest["agent_description"]
+        assert "Converting a Word file to PDF with its layout is not offered" in said
         assert not agents["documents"].function("convert_docx")
 
 
 class TestReading:
     def test_a_long_word_file_is_read_to_its_last_paragraph(self, agents):
         """1.0 returned one page cut at 60,000 characters, and nothing after it could be reached."""
+        from docx import Document
+
         ex, _ = make()
         paragraphs = [f"البند {n}: " + ("نص العقد " * 60) + f"نهاية البند {n}." for n in range(1, 161)]
-        _, raw = produced(agents, ex, "produce_docx", {"filename": "long", "title": "عقد طويل",
-                                                      "sections": [{"paragraphs": paragraphs[:80]},
-                                                                   {"paragraphs": paragraphs[80:]}]})
-        ref = ex.file("long.docx", raw)
+        # Built here: the paragraphs together are more than one line of a call can carry (128 KiB).
+        document = Document()
+        document.add_heading("عقد طويل", 0)
+        for paragraph in paragraphs:
+            document.add_paragraph(paragraph)
+        buffer = io.BytesIO()
+        document.save(buffer)
+        ref = ex.file("long.docx", buffer.getvalue())
         info, _ = invoke(agents, ex, "read_inspect", {"file_ref": ref})
         assert info["unit"] == "part" and info["pages"] > 15 and info["characters"] > 90000
         pages, last = all_text(agents, ex, ref, max_chars=30000)
@@ -277,11 +283,11 @@ class TestReading:
         info, _ = invoke(agents, ex, "read_inspect", {"file_ref": ex.file("locked.pdf", buffer.getvalue())})
         assert "password-protected" in info["problem"] and info["unreadable_pages"] == []
 
-    def test_a_file_over_the_chat_limit_is_refused_before_reading(self, agents):
+    def test_a_file_over_its_limit_is_refused_before_reading(self, agents):
         ex, _ = make()
         ref = ex.file("huge.txt", b"a" * (8 * 1024 * 1024))
         result, status = invoke(agents, ex, "read_text", {"file_ref": ref})
-        assert status == "error" and result["kind"] == "too_large" and "8.0 MB" in result["error"]
+        assert status == "error" and "at most 7.9 MB" in result["error"] and "8.0 MB" in result["error"]
 
     def test_legacy_word_is_named_unsupported(self, agents):
         ex, _ = make()
@@ -311,14 +317,16 @@ class TestPictures:
         invoke(agents, ex, "read_pictures", {"file_ref": ref})
         assert len(sent) == 1
 
-    def test_a_refusal_or_a_cut_reading_is_said(self, agents):
-        replies = iter([("", "refusal"), ("partial text", "length")])
+    def test_a_refusal_is_said_and_the_page_asked_again(self, agents):
+        """The runtime gives a run the model's whole text, so a reading is never cut short; a refusal still is
+        said, and is not kept: the next call asks again."""
+        replies = iter([("", "refusal"), ("the whole text", "end")])
         ex, _ = make(lambda m, t, p: next(replies))
         ref = ex.file("scan.pdf", SCANNED_PDF)
         result, _ = invoke(agents, ex, "read_pictures", {"file_ref": ref})
         assert result["refused"] == 1 and result["readings"][0]["refused"] is True
         result, _ = invoke(agents, ex, "read_pictures", {"file_ref": ref})
-        assert result["cut"] == 1 and "cut short" in result["readings"][0]["problem"]
+        assert (result["refused"], result["cut"]) == (0, 0) and result["readings"][0]["text"] == "the whole text"
 
     def test_a_photo_is_read_and_large_ones_are_made_to_fit(self, agents):
         from PIL import Image
@@ -452,14 +460,16 @@ class TestExtracting:
         assert field["status"] == "not_read" and field["unread_pages"] and result["whole_document_read"] is False
         assert [w["status"] for w in result["windows"]][:2] == ["read", "not_reached"]
 
-    def test_a_refused_or_cut_window_is_said_and_its_pages_unread(self, agents):
-        replies = iter([("", "refusal"), ('{"notice": {"found": fal', "length")])
+    def test_a_refused_or_unanswered_window_is_said_and_its_pages_unread(self, agents):
+        """A window is never cut short (the runtime gives the model's whole text); one refused, or answered with no
+        JSON that can be read, leaves its pages unread."""
+        replies = iter([("", "refusal"), ('{"notice": {"found": fal', "end")])
         ex, _ = make(lambda m, t, p: next(replies))
         ref = ex.file("lease.txt", "\n".join(f"Clause {n}. " + "general terms " * 80 for n in range(8)))
         result, _ = invoke(agents, ex, "read_extract", {"file_ref": ref, "max_chars": 4000, "max_windows": 2,
                                                         "fields": [{"name": "notice"}]})
-        assert result["refused"] is True and result["cut"] is True
-        assert [w["status"] for w in result["windows"][:2]] == ["refused", "cut"]
+        assert result["refused"] is True and result["cut"] is False
+        assert [w["status"] for w in result["windows"][:2]] == ["refused", "unanswered"]
         assert result["fields"][0]["status"] == "not_read"
 
     def test_a_scanned_page_left_unread_makes_absent_fields_not_read(self, agents):
@@ -475,10 +485,14 @@ class TestExtracting:
                                                         "fields": [{"name": "total"}]})
         assert result["fields"][0] == {"name": "total", "found": False, "status": "not_read", "unread_pages": [2]}
 
-    def test_extraction_needs_the_chats_model(self, agents, quotes):
+    def test_extraction_with_no_answer_from_the_model_finds_nothing_and_says_so(self, agents, quotes):
+        """Every run may ask the session's model; where it gives no words, nothing is found and nothing is called
+        absent: the window is refused, and the field not read."""
         ex, _, a, _ = quotes
         result, status = invoke(agents, ex, "read_extract", {"file_ref": a, "fields": [{"name": "total"}]})
-        assert status == "error" and "model" in result["error"].lower()
+        assert status == "success", result
+        assert result["refused"] is True and result["whole_document_read"] is False
+        assert result["fields"][0]["status"] == "not_read"
 
 
 class TestComparing:
@@ -614,7 +628,11 @@ class TestPdfPages:
         split, status = invoke(agents, ex, "pdf_split", {"file_ref": whole, "ranges": ["1-2", "3"]})
         assert status == "success", split
         assert [f["pages"] for f in split["files"]] == [2, 1]
-        assert [f["filename"] for f in split["files"]] == ["merged-pages-1-2.pdf", "merged-pages-3.pdf"]
+        # A file is read by its id, as bytes: the parts are named after the id, and each is named once in files.
+        assert [f["filename"] for f in split["files"]] == [f"{whole}-pages-1-2.pdf", f"{whole}-pages-3.pdf"]
+        assert [(f["id"], f["name"]) for f in split["files"]] == [(f["file_ref"], f["filename"])
+                                                                  for f in split["files"]]
+        assert all(ex.files[f["id"]]["name"] == f["name"] for f in split["files"])
         refused, status = invoke(agents, ex, "pdf_split", {"file_ref": whole, "ranges": ["2-9"]})
         assert status == "error" and "3 page(s)" in refused["error"]
         turned, raw = produced(agents, ex, "pdf_rotate", {"file_ref": whole, "degrees": 90, "pages": "2"})

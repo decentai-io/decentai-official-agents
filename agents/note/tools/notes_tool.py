@@ -1,10 +1,10 @@
-"""The notes tool — data resources, the schedulable read,
-the one function that thinks with the chat's model, a question asked
+"""The notes tool: data records, a read safe to put on a schedule,
+the one function that thinks with the session's model, a question asked
 before a write (call.ask), and rows shown as a table (call.say).
 
-Stateless: every note flows through ``call.records``, held by the
-platform to what each function declared in its calls. The two dependencies the
-manifest names are used right here, which is the point of naming them.
+Stateless: every note is a record of the space, read and written through
+``call.records``. The two dependencies requirements.txt pins are used
+right here, which is the point of carrying them.
 """
 
 import humanize
@@ -103,7 +103,7 @@ class NotesTool(ToolBase):
         return note, "success"
 
     async def find(self, call):
-        """Schedulable: no model, no approval."""
+        """Safe on a schedule: no model, no question."""
         notebook = str(call.inputs["notebook"]).lower()
         query = str(call.inputs.get("query") or "").casefold().strip()
         limit = int(call.inputs.get("limit") or 25)
@@ -125,7 +125,7 @@ class NotesTool(ToolBase):
         await call.progress(f"Found {humanize.intcomma(len(matches))} note(s) in '{notebook}'")
         shown = matches[:limit]
         if shown:
-            # Shown in the chat, with this agent's name beside it.
+            # Told to the members, in this agent's name.
             await call.say(table={"title": "Notes", "columns": ["title", "notebook", "priority"],
                                   "rows": shown})
         return {"notes": shown, "total": len(matches)}, "success"
@@ -142,9 +142,9 @@ class NotesTool(ToolBase):
 
     @staticmethod
     async def sort_order(call) -> str:
-        """The order this person keeps their notes in: the one row of
-        the `settings` resource, where they have one. It is theirs to
-        write on the records page; this function only reads it."""
+        """The order this person keeps their notes in: the one record
+        of the kind `settings`, where they have one. A member writes it
+        themselves; this function only reads it."""
         rows = await call.records.list("settings")
         return str(rows[0]["fields"].get("sort_order") or "") if rows else ""
 
@@ -162,7 +162,7 @@ class NotesTool(ToolBase):
         return records
 
     async def summarize(self, call):
-        """The chat's model, through the runtime: ``call.model`` is the
+        """The session's model, through the runtime: ``call.model`` is the
         only way agent code ever thinks, and the key behind it never
         reaches this process."""
         notebook = str(call.inputs["notebook"]).lower()

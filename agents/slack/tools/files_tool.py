@@ -1,4 +1,4 @@
-"""A file shared in a conversation, brought into the chat: at most what a chat file may be (8 MiB less 64 KiB). A
+"""A file shared in a conversation, handed over as a file: at most what a file may be (8 MiB less 64 KiB). A
 larger one is refused before its bytes are read, with its Slack link."""
 
 import re
@@ -39,7 +39,7 @@ class FilesTool(ToolBase):
             url = str(found.get("url_private_download") or found.get("url_private") or "")
             if not url:
                 return {"error": f"Slack gives no download for {name}.", "kind": "not_found"}, "error"
-            await call.progress(f"Bringing {name} into the chat")
+            await call.progress(f"Handing over {name}")
             data = await client.file_bytes(url, name)
         except HttpError as exc:
             if exc.kind == "too_large" and link and link not in exc.message:

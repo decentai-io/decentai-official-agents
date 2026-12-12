@@ -1,8 +1,8 @@
-"""The Todoist agent (see manifest.yaml).
+"""The Todoist agent (see manifest.json).
 
-Stateless: every Todoist call carries the token the platform handed it for the connected account, and the only
-thing kept is a completion watch's cursor, as a platform record. Changes to the person's own Todoist are level 2;
-deleting a task and commenting (which the people a project is shared with see) are level 3.
+Stateless: every Todoist call carries the token the engine handed it for the connected account, and the only
+thing kept is a completion watch's cursor, as a record kept for the agent. Changes to the person's own Todoist are
+level 2; deleting a task and commenting (which the people a project is shared with see) are level 3.
 """
 
 from standard import AgentBase

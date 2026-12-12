@@ -53,7 +53,7 @@ class TestThePackage:
     def test_the_key_is_typed_in_and_encrypted(self, agents):
         maps = resource(agents["places"].manifest, "secrets", "maps")
         assert "oauth" not in maps
-        fields = {f["name"]: (f["type"], f["storage"], f["required"]) for f in maps["fields"]}
+        fields = {f["id"]: (f["type"], f.get("storage", "values"), f.get("required", False)) for f in maps["fields"]}
         assert fields == {"api_key": ("secret", "values", True),
                           "api_base_url": ("string", "keys", False)}
 
@@ -73,8 +73,8 @@ class TestTheKey:
     def test_a_bad_key_is_auth_and_says_what_to_check(self, agents, maps):
         ex = executor(maps, api_key="wrong-key")
         result, status = invoke(agents, ex, "places_search", {"query": "coffee"})
-        assert status == "error" and result["kind"] == "auth"
-        assert "invalid" in result["error"] and "Credentials tab" in result["error"]
+        assert status == "error"
+        assert "invalid" in result["error"] and "secret given to this agent" in result["error"]
         answer, status = invoke(agents, ex, "account_status", {})
         assert status == "success" and answer["connected"] is False
         assert "invalid" in answer["places_api"] and "invalid" in answer["routes_api"]
@@ -90,7 +90,7 @@ class TestTheKey:
 
         maps.disabled = {"places"}
         result, status = invoke(agents, ex, "places_details", {"place_id": "pl_marina_brew"})
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error"
         assert "Places API (New) is not enabled" in result["error"]
 
     def test_no_credential_is_a_plain_answer(self, agents):
@@ -99,8 +99,8 @@ class TestTheKey:
         assert status == "success" and result["connected"] is False
         assert "No Google Maps Platform key" in result["problem"]
         result, status = invoke(agents, ex, "places_search", {"query": "coffee"})
-        assert status == "error" and result["kind"] == "auth"
-        assert "No Google Maps Platform key" in result["error"]
+        assert status == "error"
+        assert "No Google Maps Platform key" in result["error"] and "as a secret for this agent" in result["error"]
 
 
 class TestFieldMasks:
@@ -197,7 +197,7 @@ class TestPlaces:
     def test_an_unknown_place_is_not_found(self, agents, maps):
         result, status = invoke(agents, executor(maps), "places_details",
                                 {"place_id": "pl_nowhere"})
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "Google has no such place" in result["error"]
 
 
 class TestRoutes:
@@ -374,10 +374,10 @@ class TestLanguageAndRegion:
     def test_a_language_that_is_not_one_is_refused_before_google(self, agents, maps):
         ex = executor(maps)
         result, status = invoke(agents, ex, "places_search", {"query": "coffee", "language": "arabic!"})
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "BCP-47" in result["error"]
         result, status = invoke(agents, ex, "routes_between", {
             "origin": MARINA, "destination": {"place_id": "pl_harbourline"}, "region": "1x"})
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "region" in result["error"]
         assert maps.requests == []
 
 
@@ -419,7 +419,7 @@ class TestTransit:
         result, status = invoke(agents, ex, "routes_between", {
             "origin": MARINA, "destination": {"place_id": "pl_harbourline"}, "mode": "transit",
             "departure_time": long_ago.isoformat()})
-        assert status == "error" and result["kind"] == "invalid" and "7 days" in result["error"]
+        assert status == "error" and "7 days" in result["error"]
 
 
 class TestBusy:
@@ -430,5 +430,4 @@ class TestBusy:
         assert status == "success", result
         maps.exhausted = 100
         result, status = invoke(agents, ex, "places_search", {"query": "coffee"})
-        assert status == "error" and result["kind"] == "rate"
-        assert "RESOURCE_EXHAUSTED" in result["error"]
+        assert status == "error" and "RESOURCE_EXHAUSTED" in result["error"]

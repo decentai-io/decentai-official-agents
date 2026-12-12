@@ -46,8 +46,8 @@ class Maps(Http):
 
     def auth(self) -> dict[str, str]:
         if not self.token:
-            raise HttpError("auth", "The Google Maps Platform credential has no API key: paste one in the agent's "
-                                    "Credentials tab.")
+            raise HttpError("auth", "The Google Maps Platform key kept has no API key in it: its owner puts one "
+                                    "in the secret.")
         return {"X-Goog-Api-Key": self.token}
 
     @staticmethod
@@ -73,8 +73,8 @@ class Maps(Http):
         reasons = {str(d.get("reason") or "") for d in error.get("details") or [] if isinstance(d, dict)}
         lowered = str(error.get("message") or "").lower()
         if "API_KEY_INVALID" in reasons or "api key not valid" in lowered:
-            return HttpError("auth", "Google refused the Google Maps Platform key as invalid: check the key pasted "
-                                     "in the agent's Credentials tab.", status)
+            return HttpError("auth", "Google refused the Google Maps Platform key as invalid: check the key kept "
+                                     "in the secret given to this agent.", status)
         if "SERVICE_DISABLED" in reasons or "has not been used in project" in lowered or "is disabled" in lowered:
             return HttpError("auth", f"The {api} is not enabled in the Google Cloud project this key belongs to: "
                                      f"enable the {api} there, wait a few minutes, and try again.", status)

@@ -31,7 +31,7 @@ class ReadTool(ToolBase):
     id = "read"
 
     async def _loaded(self, call, ref: str) -> Loaded:
-        loaded = await load(call, "source", ref)
+        loaded = await load(call, ref)
         return loaded
 
     # -- inspect ---------------------------------------------------------------------------------------------------

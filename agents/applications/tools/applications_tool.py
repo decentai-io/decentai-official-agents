@@ -1,7 +1,7 @@
 """Applications: started on a form, driven one step at a time, reviewed,
 submitted. The records are the truth — an application, one answer
-record per step answered, one attachment record per document, the
-document itself kept once it was accepted — and
+record per step answered, one attachment record per document, naming
+the document's file by its id once it was accepted — and
 every accepted answer is written at once, so a conversation that folds,
 a person who comes back tomorrow, or a page that opens the records cold
 all see the same application."""
@@ -213,7 +213,7 @@ class ApplicationsTool(ToolBase):
         question = self._question(step)
         if step["kind"] == "file":
             if not is_required(step):
-                # A document card has no way to say "I have none": ask
+                # A question for a file has no way to say "I have none": ask
                 # that first, in words, and only then for the file.
                 have = await call.ask(f"{question} Do you have it now?",
                                       choices=["Attach it", "Skip"])
@@ -226,7 +226,7 @@ class ApplicationsTool(ToolBase):
                             "accepted": True, "problems": [],
                             "remaining": int(following.get("remaining") or 0),
                             "next": following}, "success"
-            answer = await call.ask(question, expects="file")
+            answer = await self._ask_for_file(call, question)
         else:
             choices = list(step["choices"]) if step["kind"] == "choice" else []
             if choices and not is_required(step):
@@ -248,8 +248,22 @@ class ApplicationsTool(ToolBase):
                 "next": following}, "success"
 
     @staticmethod
+    async def _ask_for_file(call, question: str) -> Optional[str]:
+        """A member's file, by its id: the file they attached is the one
+        kept, and is never handed over a second time. None when nobody
+        answered."""
+        try:
+            answered = await call.asked("question", {"text": question, "fields": [
+                {"id": "answer", "name": "Answer", "type": "file", "required": True}]})
+        except ResourceDenied as refused:
+            if refused.code == "stopped":
+                return None
+            raise
+        return None if answered.get("answer") is None else str(answered["answer"])
+
+    @staticmethod
     def _declined(state: State, step: dict) -> dict:
-        """The card was answered with no: the person chose not to answer.
+        """The question was answered with no: the person chose not to answer.
         Said as that, so nobody asks again as if no one were there."""
         following = state.next()
         return {"done": False, "field": step["field"], "accepted": False, "declined": True,
@@ -361,14 +375,15 @@ class ApplicationsTool(ToolBase):
         return []
 
     async def _record_document(self, call, state: State, step: dict, given: str) -> dict:
-        """A file handed to the call (or a kept document, by its ref),
-        checked; once accepted, kept as a document of the application."""
+        """A file, by its id, checked; once accepted, its id is kept as a
+        document of the application. The file is the member's own, already
+        shared with the space: it is not handed over again."""
         try:
-            path = await call.file(given, "document")
+            path = await call.file(given)
         except ResourceDenied as exc:
             return {"accepted": False, "problems": [f"The file could not be read: {exc}"],
                     "next": state.next()}
-        # pypdf parses the whole file: off the agent's loop, so the chat's
+        # pypdf parses the whole file: off the agent's loop, so the run's
         # other calls go on meanwhile.
         document, problems = await asyncio.to_thread(inspect, path, step)
         if problems:
@@ -385,7 +400,7 @@ class ApplicationsTool(ToolBase):
         if problems:
             return {"accepted": False, "problems": problems, "document": shown,
                     "next": state.next()}
-        file_ref = await call.records.create_file("document", document.filename, document.raw)
+        file_ref = given
         shown = {**shown, "file_ref": file_ref}
         fields = {"application": state.ref, "field": step["field"], "label": step["label"],
                   "file_ref": file_ref, "filename": document.filename,

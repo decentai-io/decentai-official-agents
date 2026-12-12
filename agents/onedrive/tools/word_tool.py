@@ -23,7 +23,7 @@ from .docx_file import NotEditable, WordPackage
 from .drive import Drive, drive_for, item_row, person
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-#: The largest Word file read here. Its bytes stay inside the program (they are never a chat file), so this only
+#: The largest Word file read here. Its bytes stay inside the program (they are never handed over as a file), so this only
 #: keeps one call's memory and time in bounds.
 WORD_MOST = 20 * 1024 * 1024
 #: The longest paragraph text an edit records.

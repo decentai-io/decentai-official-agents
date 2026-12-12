@@ -51,7 +51,7 @@ class TasksTool(ToolBase):
 
     def __init__(self, agent):
         super().__init__(agent)
-        #: One change at a time per task in this chat, so two overlapping completions make one next task.
+        #: One change at a time per task in this run, so two overlapping completions make one next task.
         self._locks: dict[str, asyncio.Lock] = {}
 
     async def create(self, call):

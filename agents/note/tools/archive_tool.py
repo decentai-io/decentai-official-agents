@@ -1,6 +1,6 @@
-"""Files: an export handed to the person as the call's file, and an
-import read from a file they handed in or keep — reported in the
-agent's own name (call.say)."""
+"""Files: an export handed over as the call's file, and an import read
+from a file named by its id, reported in the agent's own name
+(call.say)."""
 
 import csv
 import io
@@ -64,7 +64,7 @@ class ArchiveTool(ToolBase):
         file_ref = call.inputs["file_ref"]
 
         try:
-            path = await call.file(file_ref, "document")
+            path = await call.file(str(file_ref))
         except ResourceDenied:
             return {"error": f"Unknown file_ref '{file_ref}'"}, "error"
         try:
@@ -73,7 +73,7 @@ class ArchiveTool(ToolBase):
             # and then "title" is never found.
             content = path.read_text(encoding="utf-8-sig")
         except UnicodeDecodeError:
-            return {"error": "The notebook document is not UTF-8 text: save it as CSV UTF-8, or JSON."}, "error"
+            return {"error": "The file is not UTF-8 text: save it as CSV UTF-8, or JSON."}, "error"
         stripped = content.lstrip()
         try:
             if stripped.startswith(("[", "{")):
@@ -83,16 +83,16 @@ class ArchiveTool(ToolBase):
                 rows = list(reader)
                 if "title" not in (reader.fieldnames or []):
                     return {
-                        "error": "The CSV notebook document needs a title column."
+                        "error": "The CSV file needs a title column."
                     }, "error"
         except (csv.Error, json.JSONDecodeError) as exc:
-            return {"error": f"The notebook document is invalid: {exc}"}, "error"
+            return {"error": f"The file is invalid: {exc}"}, "error"
 
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
-            return {"error": "The notebook document must contain a list of notes."}, "error"
+            return {"error": "The file must contain a list of notes."}, "error"
         if len(rows) > MAX_IMPORT_ROWS:
             return {
-                "error": f"The notebook document contains more than {MAX_IMPORT_ROWS} notes."
+                "error": f"The file contains more than {MAX_IMPORT_ROWS} notes."
             }, "error"
 
         await call.progress(f"Importing {len(rows)} note(s) into '{notebook}'")
@@ -130,7 +130,7 @@ class ArchiveTool(ToolBase):
 
             parsed_notes.append(fields)
 
-        # Validate the complete document before writing anything. A bad row
+        # Validate the complete file before writing anything. A bad row
         # must not leave the user with a half-imported notebook.
         #
         # A note already here with the same title and content is not made

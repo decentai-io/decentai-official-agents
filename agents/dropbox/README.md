@@ -3,13 +3,21 @@
 "Where is the Riverside lease, and who can open it?" — found by name or
 content, with everyone who has access: the owner, the people invited,
 anyone reaching it through a shared folder, and every link and how far
-it reaches. Ask for a copy and it comes into the chat as a file, where
-Documents can read it. Ask to put a file in Contracts and share it with
+it reaches. Ask for a copy and it is handed over as a file, shared with the
+space, where Documents can read it. Ask to put a file in Contracts and share it with
 Dana, and each step waits for your go-ahead. Ask to hear when invoices
 land in a folder, and a scheduled check hands on the ones that did.
 
 The Google Drive and OneDrive agents' twin over Dropbox API v2, with
 versions, restore and a change watch.
+
+## Try
+
+- **Find a file**: "Find the Riverside lease in my Dropbox and bring me a copy to read."
+- **Who can see it**: "Who has access to the Q3 budget workbook in Dropbox?"
+- **File and share**: "Put the file I just attached in Contracts and share it with dana@sidra.example, view only."
+- **Undo an edit**: "Put the Q3 budget in Dropbox back to how it was yesterday morning."
+- **Watch a folder**: "Watch my Dropbox Invoices folder and, whenever a file arrives, tell me what it is."
 
 ## Functions
 
@@ -21,8 +29,8 @@ versions, restore and a change watch.
 | `files_shared_with_me` | 0 | Files and folders others shared, newest share first, with who shared them and whether a folder is in the Dropbox yet |
 | `files_get` | 0 | One item's details |
 | `files_versions` | 0 | A file's earlier versions, a deleted file's too |
-| `files_download` | 0 | A copy handed back as a file of the chat; Word and PowerPoint can come in as PDF |
-| `files_upload` | 2 | A file of the chat into a Dropbox folder; never overwrites unless told |
+| `files_download` | 0 | A copy handed over as a file; Word and PowerPoint can come as PDF |
+| `files_upload` | 2 | A file (by its id, under `name`) into a Dropbox folder; never overwrites unless told |
 | `files_create_folder` | 2 | A new folder |
 | `files_move` | 2 | Renames, moves, or both |
 | `files_restore` | 2 | A file put back at one of its versions; a deleted file brought back |
@@ -32,7 +40,7 @@ versions, restore and a change watch.
 | `sharing_link` | 3 | A link for the team, or for anyone when asked |
 | `sharing_revoke` | 3 | Removes one person, group or link |
 | `changes_watch` | 1 | Starts watching a folder and everything under it, from now |
-| `changes_new` | 1, schedulable | What changed since the last check, for every watch |
+| `changes_new` | 1, on a schedule | What changed since the last check, for every watch |
 | `watches_list` | 0 | The watches, and whether each is active |
 | `watches_close` | 1 | Stops a watch for good |
 
@@ -59,7 +67,7 @@ made on. Who and what was shared are kept encrypted.
   folder and adding people are two writes; when the second is refused,
   the folder is unshared again. If even that fails, the share is
   recorded as `unfinished` and the answer says what to undo. Dropbox's
-  background jobs are waited for without holding up the chat.
+  background jobs are waited for without holding up the run's other calls.
 - **A link is for the team.** "Anyone with the link" is made only when
   the person asks for it in those words. A personal account has no team,
   so the agent asks rather than widening it on its own. An item that
@@ -67,8 +75,7 @@ made on. Who and what was shared are kept encrypted.
 - **The owner's access, and access that comes from a shared parent
   folder, are not revoked here.**
 - **People are addresses.** A name is refused until it is resolved.
-- **A file is at most 8 MiB less 64 KiB each way** (the most a chat
-  file can be). A larger one is refused before it is fetched, with its
+- **A file is at most 8 MiB less 64 KiB each way** (the most a file handed over can be). A larger one is refused before it is fetched, with its
   size and a Dropbox link to it that works for four hours.
 - **A busy Dropbox is waited out** when it asks for a short wait
   (`Retry-After`); a longer one is answered as `rate`, and a write that
@@ -124,22 +131,22 @@ travel escaped in Dropbox's `Dropbox-API-Arg` header and come back whole.
 2. Under **Permissions**, tick `account_info.read`,
    `files.metadata.read`, `files.content.read`, `files.content.write`,
    `sharing.read` and `sharing.write`, and submit.
-3. Under **Settings → OAuth 2 → Redirect URIs**, add the redirect URI
-   DecentAI shows under Settings → Connected apps.
-4. Paste the app key and app secret into DecentAI under
-   **Settings → Connected apps** as provider `dropbox` (client id and
-   client secret).
+3. Under **Settings → OAuth 2 → Redirect URIs**, add the api node's
+   redirect address (its own address, with the path `/redirect`).
+4. Register the app with DecentAI as a provider's app for provider
+   `dropbox`: the app key is its client id, the app secret its client
+   secret.
 
-Then, per Dropbox account, anyone: **Agents → Dropbox → Credentials →
-Connect account**, sign in, done. The platform asks Dropbox for offline
-access, so the connection keeps refreshing.
+Then, per Dropbox account, a member connects it in the space's secrets:
+sign in, done. A run never connects an account itself. Dropbox is asked
+for offline access, so the connection keeps refreshing.
 
 Leave `api_base_url` empty; it exists for the tests.
 
 ## What it will not do
 
 - Delete for good, or empty Dropbox's deleted files.
-- Bring a file larger than a chat file into the chat, or upload one.
+- Hand over a file larger than 8 MiB less 64 KiB, or upload one.
 - Restore a whole folder (Dropbox restores files; folders are restored
   from Dropbox on the web).
 - Share with anyone outside the team unless asked in those words.

@@ -1,4 +1,4 @@
-"""Watching what was ticked off in Todoist, so a schedule can carry it elsewhere (the platform's Tasks agent, a
+"""Watching what was ticked off in Todoist, so a schedule can carry it elsewhere (the Tasks agent, a
 report) without anyone asking.
 
 Where completions are read:

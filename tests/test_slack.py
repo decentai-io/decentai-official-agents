@@ -47,9 +47,8 @@ class TestThePackage:
             "messages_send", "messages_direct", "reactions_add", "reactions_remove"}
         assert functions["files_read"]["level"] == 0 and functions["watches_list"]["level"] == 0
         assert functions["watches_close"]["level"] == 1
-        assert {n for n, f in functions.items() if f.get("schedulable")} == {"watch_new"}
+        assert {n for n, f in functions.items() if "Safe to run on a schedule" in f["description"]} == {"watch_new"}
         assert functions["watch_new"]["level"] == 1
-        assert "model" not in functions["watch_new"]["calls"]
         assert functions["watch_start"]["level"] == 1
 
     def test_it_signs_in_for_a_user_token(self, agents):
@@ -68,10 +67,10 @@ class TestThePackage:
 
     def test_sent_text_and_watch_notes_are_values_not_keys(self, agents):
         manifest = agents["slack"].manifest
-        sent = {f["name"]: f for f in resource(manifest, "data", "sent")["fields"]}
-        watch = {f["name"]: f for f in resource(manifest, "data", "watch")["fields"]}
-        assert sent["text"]["storage"] == "values"
-        assert watch["note"]["storage"] == "values" and watch["state"]["storage"] == "values"
+        sent = {f["id"]: f.get("storage", "values") for f in resource(manifest, "data", "sent")["fields"]}
+        watch = {f["id"]: f.get("storage", "values") for f in resource(manifest, "data", "watch")["fields"]}
+        assert sent["text"] == "values"
+        assert watch["note"] == "values" and watch["state"] == "values"
 
     def test_status_says_whose_account(self, agents, slack):
         ex, _ = executor(slack)
@@ -140,13 +139,13 @@ class TestReading:
         ex, _ = executor(slack)
         result, status = invoke(agents, ex, "conversations_messages",
                                 {"conversation_id": "C0NOPE"})
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "Slack has no such conversation" in result["error"]
 
     def test_a_ts_that_is_not_one_is_refused(self, agents, slack):
         ex, _ = executor(slack)
         result, status = invoke(agents, ex, "conversations_replies",
                                 {"conversation_id": SHOWROOM, "thread_ts": "yesterday"})
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "thread_ts is a Slack ts" in result["error"]
 
 
 class TestAnswered:
@@ -173,7 +172,7 @@ class TestAnswered:
         ex, _ = executor(slack)
         result, status = invoke(agents, ex, "messages_answered",
                                 {"conversation_id": SHOWROOM, "ts": "1700000000.000001"})
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "Slack has no such conversation" in result["error"]
 
 
 class TestSending:
@@ -205,7 +204,7 @@ class TestSending:
         result, status = invoke(agents, ex, "messages_send", {
             "conversation_id": DM_DANA, "text": "The drawings are coming Thursday."},
             chat_level=3)
-        assert status == "error" and result["kind"] == "unknown"
+        assert status == "error" and "whether it was done is unknown" in result["error"]
         assert len(slack.posts) == 1 and slack.calls.count("chat.postMessage") == 1
         assert not provider.data.get("sent")
 
@@ -213,7 +212,7 @@ class TestSending:
         ex, _ = executor(slack)
         result, status = invoke(agents, ex, "messages_send",
                                 {"conversation_id": "C0NOPE", "text": "Hi"}, chat_level=3)
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "Slack has no such conversation" in result["error"]
         assert slack.posts == []
 
 
@@ -280,7 +279,7 @@ class TestWatching:
         ex, provider = executor(slack)
         result, status = invoke(agents, ex, "watch_start",
                                 {"skip_conversations": "#general"})
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "skip_conversations is Slack conversation ids" in result["error"]
         assert provider.data == {}
 
 
@@ -289,7 +288,7 @@ class TestTheConnection:
         ex, _ = executor(slack)
         slack.rate_limit, slack.rate_wait = 1, "60"
         result, status = invoke(agents, ex, "conversations_list", {})
-        assert status == "error" and result["kind"] == "rate"
+        assert status == "error" and "Slack is busy" in result["error"]
         assert "60 seconds" in result["error"]
 
     def test_a_short_rate_limit_is_waited_out(self, agents, slack):
@@ -309,19 +308,19 @@ class TestTheConnection:
         ex, _ = executor(slack, access_token=OLD_TOKEN)
         result, status = invoke(agents, ex, "reactions_add",
                                 {"conversation_id": SHOWROOM, "ts": slack.chairs_ts, "emoji": "eyes"}, 3)
-        assert status == "error" and result["kind"] == "scope"
-        assert "reactions:write" in result["error"] and "Reconnect" in result["error"]
+        assert status == "error" and "connected without" in result["error"]
+        assert "reactions:write" in result["error"] and "reconnects" in result["error"]
 
     def test_a_revoked_token_says_reconnect_and_writes_nothing(self, agents, slack):
         ex, provider = executor(slack, access_token=REVOKED_TOKEN)
         result, status = invoke(agents, ex, "conversations_list", {})
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnects the account" in result["error"]
         assert "reconnect" in result["error"]
         result, status = invoke(agents, ex, "watch_start", {})
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnects the account" in result["error"]
         result, status = invoke(agents, ex, "messages_send",
                                 {"conversation_id": DM_DANA, "text": "Hi"}, chat_level=3)
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnects the account" in result["error"]
         assert provider.data == {} and slack.posts == []
 
     def test_no_credential_is_a_plain_answer(self, agents):
@@ -330,7 +329,7 @@ class TestTheConnection:
         assert status == "success" and result["connected"] is False
         assert "No Slack account" in result["problem"]
         result, status = invoke(agents, ex, "watch_new", {})
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "No Slack account is connected" in result["error"]
 
 
 class TestReadingMore:
@@ -373,7 +372,7 @@ class TestPeopleAndDirectMessages:
         slack.add_user("U0DANA2", "dana.k", "Dana Karimi", "dana.k@sidra.example")
         ex, provider = executor(slack)
         result, status = invoke(agents, ex, "messages_direct", {"to": "Dana", "text": "Hi"}, 3)
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "ask which one" in result["error"]
         assert "Dana" in result["error"] and "2 people" in result["error"]
         assert slack.posts == [] and "conversations.open" not in slack.calls and not provider.data.get("sent")
         found = ok(agents, ex, "people_find", {"who": "Dana"})
@@ -382,7 +381,7 @@ class TestPeopleAndDirectMessages:
     def test_an_address_nobody_has_is_not_found(self, agents, slack):
         ex, _ = executor(slack)
         result, status = invoke(agents, ex, "messages_direct", {"to": "nobody@sidra.example", "text": "Hi"}, 3)
-        assert status == "error" and result["kind"] == "not_found" and slack.posts == []
+        assert status == "error" and "Nobody in this Slack workspace" in result["error"] and slack.posts == []
 
 
 class TestReactions:
@@ -419,21 +418,21 @@ class TestFiles:
         slack.add_file("F0BIG", "showroom.mov", b"x", size=FILE_MOST + 1)
         ex, _ = executor(slack)
         result, status = invoke(agents, ex, "files_read", {"file_id": "F0BIG"})
-        assert status == "error" and result["kind"] == "too_large"
+        assert status == "error" and "Open it in Slack instead" in result["error"]
         assert "files/" in result["error"] and slack.downloads == []
 
     def test_a_file_that_lies_about_its_size_is_cut_off(self, agents, slack):
         slack.add_file("F0LIAR", "dump.bin", b"y" * (FILE_MOST + 10), size=10)
         ex, _ = executor(slack)
         result, status = invoke(agents, ex, "files_read", {"file_id": "F0LIAR"})
-        assert status == "error" and result["kind"] == "too_large"
+        assert status == "error" and "Open it in Slack instead" in result["error"]
 
     def test_a_file_kept_elsewhere_never_gets_the_token(self, agents, slack):
         slack.add_file("F0DRIVE", "plan.gdoc", b"", is_external=True, mode="external",
                        url_private_download="https://docs.google.com/x")
         ex, _ = executor(slack)
         result, status = invoke(agents, ex, "files_read", {"file_id": "F0DRIVE"})
-        assert status == "error" and result["kind"] == "invalid" and slack.downloads == []
+        assert status == "error" and "kept outside Slack" in result["error"] and slack.downloads == []
 
 
 class TestTheWatchUnderSlacksLimits:

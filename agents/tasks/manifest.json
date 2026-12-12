@@ -1,0 +1,2547 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "tasks",
+  "agent_name": "Tasks",
+  "agent_version": "2.0.0",
+  "agent_description": "Everything you have to do by a date, and everything that renews or expires, in one list. Paste meeting notes and get the action items to confirm; record a subscription, a lease or a passport and be told before the day you must act — the notice deadline, not the renewal date. Ask what is overdue, what is coming up, and what was done. Pass the person's timezone (IANA, such as Asia/Dubai) to every function that takes one, so \"today\" is their day, not UTC's. For \"what needs me\", use tasks_overdue and deadlines_upcoming. Never invent an owner, a date, an amount or a currency: ask. A reading of a document is not legal advice; say so when it matters.",
+  "functions": [
+    {
+      "id": "tasks_create",
+      "name": "Create Task",
+      "description": "Record a task. owner and due (YYYY-MM-DD) only as given — never guessed; a task without an owner is unassigned. source names where it came from (a note ref, a thread id, a file). repeat (daily, weekly, monthly, yearly) needs a due date: completing the task makes the next one by itself. priority is high, normal (the default) or low.",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "owner": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "due": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ],
+            "default": "normal"
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "none",
+              "daily",
+              "weekly",
+              "monthly",
+              "yearly"
+            ],
+            "default": "none"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_ref",
+          "title",
+          "status",
+          "unassigned"
+        ],
+        "properties": {
+          "task_ref": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "string"
+          },
+          "unassigned": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_update",
+      "name": "Update Task",
+      "description": "Change a task: status (done needs evidence — what shows it was done, such as a message id, a file or a reference: mark a task done only with it; blocked needs a blocker), owner, due, note, priority, repeat. done_on defaults to today in timezone. Done on a repeating task makes the next occurrence (once: a second done finds it), due one step after the previous due date, or the first step after the day it was done.",
+      "level": 1,
+      "timeout_seconds": 20,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_ref"
+        ],
+        "properties": {
+          "task_ref": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "done",
+              "blocked",
+              "cancelled"
+            ]
+          },
+          "owner": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "due": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "blocker": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "done_on": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          "repeat": {
+            "type": "string",
+            "enum": [
+              "none",
+              "daily",
+              "weekly",
+              "monthly",
+              "yearly"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "task_ref",
+          "status"
+        ],
+        "properties": {
+          "task_ref": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "string"
+          },
+          "blocker": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "next_ref": {
+            "type": "string"
+          },
+          "next_due": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_list",
+      "name": "List Tasks",
+      "description": "Tasks, optionally by owner, status, source and priority; due date first, then priority.",
+      "level": 0,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "owner": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "done",
+              "blocked",
+              "cancelled"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "high",
+              "normal",
+              "low"
+            ]
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "tasks",
+          "total"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "task_ref": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "due": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string"
+                },
+                "repeat": {
+                  "type": "string"
+                },
+                "blocker": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "tasks_overdue",
+      "name": "Overdue And Upcoming",
+      "description": "\"What needs me\", with deadlines_upcoming: what is still outstanding as of a date (default today in timezone, an IANA name; UTC when none is given): overdue open tasks (past due), due_soon (due within within_days; 0 means today only), blocked ones, and open tasks with no owner or no date. Deterministic, so safe to run on a schedule.",
+      "level": 0,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "within_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "default": 5
+          },
+          "owner": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "as_of",
+          "overdue",
+          "due_soon",
+          "blocked",
+          "unassigned",
+          "undated"
+        ],
+        "properties": {
+          "as_of": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "within_days": {
+            "type": "integer"
+          },
+          "overdue": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "task_ref": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "due": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string"
+                },
+                "days_late": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "due_soon": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "task_ref": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "due": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "blocked": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "task_ref": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string"
+                },
+                "blocker": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "unassigned": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "task_ref": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "due": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "undated": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "task_ref": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "extract_propose",
+      "name": "Propose Actions From Notes",
+      "description": "Action items read out of notes (pass their text, with meeting_date, YYYY-MM-DD) with the session's model, each with the passage that states it (checked verbatim against the notes: verified false when it is not there word for word), marked commitment or suggestion, with an owner only when the notes name one (a whole name) and a date only when the notes give one. A weekday name, or a day and month without a year, is read from meeting_date and the reading is said in due_reading and date_readings; \"next Friday\" is left unresolved, for the person. Show the person the proposals, and read them every date_readings line: such a date was read, not stated. Recorded as proposals; nothing is a task until confirmed.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "notes"
+        ],
+        "properties": {
+          "notes": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 40000
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "meeting_date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "people": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "string",
+              "maxLength": 120
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "proposals",
+          "commitments",
+          "suggestions",
+          "unassigned",
+          "unverified",
+          "date_readings"
+        ],
+        "properties": {
+          "commitments": {
+            "type": "integer"
+          },
+          "suggestions": {
+            "type": "integer"
+          },
+          "unassigned": {
+            "type": "integer"
+          },
+          "unverified": {
+            "type": "integer"
+          },
+          "date_readings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "proposals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "extraction_ref": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "due": {
+                  "type": "string"
+                },
+                "due_text": {
+                  "type": "string"
+                },
+                "due_reading": {
+                  "type": "string"
+                },
+                "quote": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "extract_confirm",
+      "name": "Confirm Proposals",
+      "description": "Turn proposals the person agreed to into tasks: confirm only what they agree to. Each item names an extraction_ref and may supply the owner or due the notes lacked. An unverified proposal (its quote is not in the notes) is refused unless accept_unverified is true, passed only after the person has seen the quote. Safe to repeat: a proposal already confirmed hands back its task (already true), never a second one. Returns the tasks and which are still unassigned.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "extraction_ref"
+              ],
+              "properties": {
+                "extraction_ref": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "due": {
+                  "type": "string",
+                  "maxLength": 10
+                },
+                "accept_unverified": {
+                  "type": "boolean",
+                  "default": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "tasks",
+          "unassigned",
+          "skipped"
+        ],
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "task_ref": {
+                  "type": "string"
+                },
+                "extraction_ref": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "due": {
+                  "type": "string"
+                },
+                "due_reading": {
+                  "type": "string"
+                },
+                "already": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "unassigned": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "extraction_ref": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "extract_reject",
+      "name": "Reject Proposal",
+      "description": "Mark a proposal as not wanted; nothing is created.",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "extraction_ref"
+        ],
+        "properties": {
+          "extraction_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "rejected"
+        ],
+        "properties": {
+          "rejected": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "agreements_extract",
+      "name": "Extract Dates And Terms",
+      "description": "Reads an agreement's text (such as the Documents agent's text of it) and proposes counterparty, kind, start date, renewal date, term, notice period and basis, and whether it auto-renews, each with the clause quoted verbatim and checked against the text (verified). Names what is ambiguous (a notice period without calendar or business days) and what is missing (a month without a day) as asks: ask the person for every exact date, basis or currency the text does not give, and never guess one. Records nothing: agreements_create does. A reading of the text, not legal advice.",
+      "level": 0,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 60000
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "proposal",
+          "clauses",
+          "ambiguities",
+          "asks",
+          "disclaimer"
+        ],
+        "properties": {
+          "proposal": {
+            "type": "object",
+            "properties": {
+              "counterparty": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "start_date": {
+                "type": "string"
+              },
+              "start_text": {
+                "type": "string"
+              },
+              "renewal_date": {
+                "type": "string"
+              },
+              "renewal_text": {
+                "type": "string"
+              },
+              "term_text": {
+                "type": "string"
+              },
+              "notice_days": {
+                "type": "integer"
+              },
+              "notice_basis": {
+                "type": "string"
+              },
+              "notice_text": {
+                "type": "string"
+              },
+              "auto_renews": {
+                "type": "string"
+              },
+              "notice_deadline": {
+                "type": "string"
+              }
+            }
+          },
+          "clauses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "topic": {
+                  "type": "string"
+                },
+                "quote": {
+                  "type": "string"
+                },
+                "reading": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "boolean"
+                },
+                "ambiguous": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "ambiguities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "asks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "disclaimer": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "agreements_create",
+      "name": "Create Agreement",
+      "description": "Records an agreement with its clauses and derives two separate deadlines: the renewal date, and the notice deadline = renewal date minus notice_days on notice_basis (calendar days, or business days Monday to Friday). Dates are YYYY-MM-DD. While the renewal date, the notice period or the basis is missing or unknown the notice deadline is not computed and the result says what to ask for. auto_renews is \"yes\", \"no\" or unknown. Business days follow work_week (mon_fri, the default, or sun_thu). value is an exact amount as text (\"4800.50\"); currency is a three-letter code and is never assumed: a value without one is kept, and the currency is asked for.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "counterparty",
+          "kind"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "counterparty": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "subscription",
+              "agreement",
+              "insurance",
+              "warranty",
+              "maintenance",
+              "lease",
+              "licence",
+              "identity",
+              "other"
+            ]
+          },
+          "owner": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "start_date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "renewal_date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "notice_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650
+          },
+          "notice_basis": {
+            "type": "string",
+            "enum": [
+              "calendar",
+              "business",
+              "unknown"
+            ],
+            "default": "unknown"
+          },
+          "auto_renews": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ],
+            "default": "unknown"
+          },
+          "value": {
+            "type": "string",
+            "pattern": "^[0-9]{1,13}([.][0-9]{1,4})?$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          },
+          "work_week": {
+            "type": "string",
+            "enum": [
+              "mon_fri",
+              "sun_thu"
+            ],
+            "default": "mon_fri"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "clauses": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "topic",
+                "quote"
+              ],
+              "properties": {
+                "topic": {
+                  "type": "string",
+                  "enum": [
+                    "renewal",
+                    "notice",
+                    "term",
+                    "price",
+                    "auto_renewal",
+                    "other"
+                  ]
+                },
+                "quote": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "reference": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "reading": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "ambiguous": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "verified": {
+                  "type": "boolean",
+                  "default": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "agreement_ref",
+          "name",
+          "status",
+          "deadlines",
+          "asks"
+        ],
+        "properties": {
+          "agreement_ref": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "renewal_date": {
+            "type": "string"
+          },
+          "notice_deadline": {
+            "type": "string"
+          },
+          "notice_basis": {
+            "type": "string"
+          },
+          "work_week": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "deadlines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "deadline_ref": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "basis": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "asks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "agreements_get",
+      "name": "Get Agreement",
+      "description": "The agreement with its clauses, deadlines and decisions.",
+      "level": 0,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agreement_ref"
+        ],
+        "properties": {
+          "agreement_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "agreement_ref",
+          "name",
+          "status",
+          "decision",
+          "clauses",
+          "deadlines",
+          "decisions"
+        ],
+        "properties": {
+          "agreement_ref": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "counterparty": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "start_date": {
+            "type": "string"
+          },
+          "renewal_date": {
+            "type": "string"
+          },
+          "notice_days": {
+            "type": "integer"
+          },
+          "notice_basis": {
+            "type": "string"
+          },
+          "notice_deadline": {
+            "type": "string"
+          },
+          "auto_renews": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "work_week": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "decision_by": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "clauses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clause_ref": {
+                  "type": "string"
+                },
+                "topic": {
+                  "type": "string"
+                },
+                "quote": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "reading": {
+                  "type": "string"
+                },
+                "ambiguous": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "deadlines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "deadline_ref": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "basis": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "done_on": {
+                  "type": "string"
+                },
+                "evidence": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "decision_ref": {
+                  "type": "string"
+                },
+                "decision": {
+                  "type": "string"
+                },
+                "by": {
+                  "type": "string"
+                },
+                "decided_on": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "agreements_update",
+      "name": "Update Agreement",
+      "description": "Changes the dates, notice period or basis, owner, auto-renewal, value or note of an active agreement and recomputes the notice deadline; open renewal and notice deadlines move with it.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agreement_ref"
+        ],
+        "properties": {
+          "agreement_ref": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "start_date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "renewal_date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "notice_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650
+          },
+          "notice_basis": {
+            "type": "string",
+            "enum": [
+              "calendar",
+              "business",
+              "unknown"
+            ]
+          },
+          "auto_renews": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "pattern": "^[0-9]{1,13}([.][0-9]{1,4})?$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{3}$"
+          },
+          "work_week": {
+            "type": "string",
+            "enum": [
+              "mon_fri",
+              "sun_thu"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "agreement_ref",
+          "status",
+          "asks"
+        ],
+        "properties": {
+          "agreement_ref": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "renewal_date": {
+            "type": "string"
+          },
+          "notice_deadline": {
+            "type": "string"
+          },
+          "notice_basis": {
+            "type": "string"
+          },
+          "asks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "agreements_set_status",
+      "name": "Set Agreement Status",
+      "description": "Marks an agreement renewed, cancelled or expired: the only way its state changes. Renewed and cancelled need the confirmation's reference as evidence (the supplier's confirmation, the message id) and who confirmed it; a reminder, a completed notice deadline or a recorded decision is not a cancellation or a renewal. Renewed needs the new renewal date and derives the next notice deadline; cancelled and expired close the open deadlines.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agreement_ref",
+          "status"
+        ],
+        "properties": {
+          "agreement_ref": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "renewed",
+              "cancelled",
+              "expired"
+            ]
+          },
+          "by": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "renewal_date": {
+            "type": "string",
+            "maxLength": 10
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "agreement_ref",
+          "status"
+        ],
+        "properties": {
+          "agreement_ref": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "renewal_date": {
+            "type": "string"
+          },
+          "notice_deadline": {
+            "type": "string"
+          },
+          "deadlines_closed": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "deadlines_upcoming",
+      "name": "Upcoming Deadlines",
+      "description": "\"What needs me\", with tasks_overdue. Deterministic. As of a date (default today in timezone, an IANA name; UTC when none is given), \"due\" lists open deadlines dated within within_days or already passed, with calendar and business days left (negative when passed); \"awaiting_decision\" lists active agreements whose notice deadline is in that window with no decision recorded; \"incomplete\" lists active agreements whose notice deadline could not be computed and why. Safe to run on a schedule.",
+      "level": 0,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "within_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "default": 30
+          },
+          "owner": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "as_of",
+          "due",
+          "awaiting_decision",
+          "incomplete"
+        ],
+        "properties": {
+          "as_of": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "due": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "deadline_ref": {
+                  "type": "string"
+                },
+                "agreement_ref": {
+                  "type": "string"
+                },
+                "agreement": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "basis": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "integer"
+                },
+                "business_days_left": {
+                  "type": "integer"
+                },
+                "passed": {
+                  "type": "boolean"
+                },
+                "decision": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "awaiting_decision": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "agreement_ref": {
+                  "type": "string"
+                },
+                "agreement": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "notice_deadline": {
+                  "type": "string"
+                },
+                "renewal_date": {
+                  "type": "string"
+                },
+                "days_left": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "incomplete": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "agreement_ref": {
+                  "type": "string"
+                },
+                "agreement": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "deadlines_add",
+      "name": "Add Deadline",
+      "description": "A further deadline on an agreement (a warranty end, an expiry, a review date, or anything custom) with its date (YYYY-MM-DD) and basis.",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agreement_ref",
+          "kind",
+          "title",
+          "date"
+        ],
+        "properties": {
+          "agreement_ref": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "expiry",
+              "warranty_end",
+              "review",
+              "custom"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "calendar",
+              "business"
+            ],
+            "default": "calendar"
+          },
+          "owner": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "deadline_ref",
+          "kind",
+          "title",
+          "date"
+        ],
+        "properties": {
+          "deadline_ref": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "deadlines_complete",
+      "name": "Complete Deadline",
+      "description": "Records that a deadline was acted on (notice given, review held) with the evidence (the message id, the letter's reference) and the date. Completing a notice deadline records that notice was given; it does not cancel the agreement.",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "deadline_ref",
+          "evidence"
+        ],
+        "properties": {
+          "deadline_ref": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "done_on": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "deadline_ref",
+          "status",
+          "done_on",
+          "note"
+        ],
+        "properties": {
+          "deadline_ref": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "done_on": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "decisions_record",
+      "name": "Record Decision",
+      "description": "Records the intended decision (renew, cancel or renegotiate) with who took it and when. It is an intention: the agreement stays active until agreements_set_status records the outcome with its confirmation.",
+      "level": 1,
+      "timeout_seconds": 15,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "agreement_ref",
+          "decision",
+          "by"
+        ],
+        "properties": {
+          "agreement_ref": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "renew",
+              "cancel",
+              "renegotiate"
+            ]
+          },
+          "by": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "decided_on": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "decision_ref",
+          "agreement_ref",
+          "decision",
+          "status"
+        ],
+        "properties": {
+          "decision_ref": {
+            "type": "string"
+          },
+          "agreement_ref": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "records": {
+    "data": [
+      {
+        "id": "task",
+        "name": "Task",
+        "description": "One obligation — who, what, by when, where it stands, and what proved it done.",
+        "fields": [
+          {
+            "id": "title",
+            "type": "string",
+            "name": "Title",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "owner",
+            "type": "string",
+            "name": "Owner",
+            "storage": "keys"
+          },
+          {
+            "id": "due",
+            "type": "string",
+            "name": "Due",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "open",
+              "done",
+              "blocked",
+              "cancelled"
+            ]
+          },
+          {
+            "id": "source",
+            "type": "string",
+            "name": "Source",
+            "storage": "keys"
+          },
+          {
+            "id": "blocker",
+            "type": "string",
+            "name": "Blocker",
+            "storage": "keys"
+          },
+          {
+            "id": "evidence",
+            "type": "string",
+            "name": "Evidence",
+            "storage": "keys"
+          },
+          {
+            "id": "done_on",
+            "type": "string",
+            "name": "Done On",
+            "storage": "keys"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "values"
+          },
+          {
+            "id": "priority",
+            "type": "select",
+            "name": "Priority",
+            "storage": "keys",
+            "options": [
+              "high",
+              "normal",
+              "low"
+            ]
+          },
+          {
+            "id": "repeat",
+            "type": "select",
+            "name": "Repeats",
+            "storage": "keys",
+            "options": [
+              "none",
+              "daily",
+              "weekly",
+              "monthly",
+              "yearly"
+            ]
+          },
+          {
+            "id": "repeat_day",
+            "type": "number",
+            "name": "Day Of The Month",
+            "storage": "keys"
+          },
+          {
+            "id": "previous_ref",
+            "type": "string",
+            "name": "Previous Occurrence",
+            "storage": "keys"
+          },
+          {
+            "id": "next_ref",
+            "type": "string",
+            "name": "Next Occurrence",
+            "storage": "keys"
+          },
+          {
+            "id": "extraction_ref",
+            "type": "string",
+            "name": "From Proposal",
+            "storage": "keys"
+          }
+        ],
+        "user_access": [
+          "update"
+        ]
+      },
+      {
+        "id": "extraction",
+        "name": "Proposed Action",
+        "description": "An action item read out of notes, not yet confirmed by a person.",
+        "fields": [
+          {
+            "id": "title",
+            "type": "string",
+            "name": "Title",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "kind",
+            "type": "select",
+            "name": "Kind",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "commitment",
+              "suggestion"
+            ]
+          },
+          {
+            "id": "owner",
+            "type": "string",
+            "name": "Owner",
+            "storage": "keys"
+          },
+          {
+            "id": "due",
+            "type": "string",
+            "name": "Due",
+            "storage": "keys"
+          },
+          {
+            "id": "due_text",
+            "type": "string",
+            "name": "Due As Written",
+            "storage": "keys"
+          },
+          {
+            "id": "due_reading",
+            "type": "string",
+            "name": "How The Date Was Read",
+            "storage": "values"
+          },
+          {
+            "id": "quote",
+            "type": "string",
+            "name": "Quote",
+            "storage": "values",
+            "required": true
+          },
+          {
+            "id": "source",
+            "type": "string",
+            "name": "Source",
+            "storage": "keys"
+          },
+          {
+            "id": "verified",
+            "type": "select",
+            "name": "Quote Found In The Notes",
+            "storage": "keys",
+            "options": [
+              "yes",
+              "no"
+            ]
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "proposed",
+              "confirming",
+              "confirmed",
+              "rejected"
+            ]
+          },
+          {
+            "id": "task_ref",
+            "type": "string",
+            "name": "Task",
+            "storage": "keys"
+          }
+        ]
+      },
+      {
+        "id": "agreement",
+        "name": "Renewal",
+        "description": "Anything that renews or expires — a subscription, contract, insurance policy, warranty, lease, licence or passport — and where it stands.",
+        "fields": [
+          {
+            "id": "name",
+            "type": "string",
+            "name": "Name",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "counterparty",
+            "type": "string",
+            "name": "Counterparty",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "kind",
+            "type": "select",
+            "name": "Kind",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "subscription",
+              "agreement",
+              "insurance",
+              "warranty",
+              "maintenance",
+              "lease",
+              "licence",
+              "identity",
+              "other"
+            ]
+          },
+          {
+            "id": "owner",
+            "type": "string",
+            "name": "Responsible",
+            "storage": "keys"
+          },
+          {
+            "id": "reference",
+            "type": "string",
+            "name": "Reference",
+            "storage": "keys"
+          },
+          {
+            "id": "start_date",
+            "type": "string",
+            "name": "Start Date",
+            "storage": "keys"
+          },
+          {
+            "id": "renewal_date",
+            "type": "string",
+            "name": "Renewal Date",
+            "storage": "keys"
+          },
+          {
+            "id": "notice_days",
+            "type": "number",
+            "name": "Notice Days",
+            "storage": "keys"
+          },
+          {
+            "id": "notice_basis",
+            "type": "select",
+            "name": "Notice Basis",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "calendar",
+              "business",
+              "unknown"
+            ]
+          },
+          {
+            "id": "notice_deadline",
+            "type": "string",
+            "name": "Notice Deadline",
+            "storage": "keys"
+          },
+          {
+            "id": "auto_renews",
+            "type": "select",
+            "name": "Auto-renews",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "yes",
+              "no",
+              "unknown"
+            ]
+          },
+          {
+            "id": "value",
+            "type": "string",
+            "name": "Value",
+            "storage": "values"
+          },
+          {
+            "id": "currency",
+            "type": "string",
+            "name": "Currency",
+            "storage": "keys"
+          },
+          {
+            "id": "work_week",
+            "type": "select",
+            "name": "Working Week",
+            "storage": "keys",
+            "options": [
+              "mon_fri",
+              "sun_thu"
+            ]
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "active",
+              "renewed",
+              "cancelled",
+              "expired"
+            ]
+          },
+          {
+            "id": "decision",
+            "type": "select",
+            "name": "Decision",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "undecided",
+              "renew",
+              "cancel",
+              "renegotiate"
+            ]
+          },
+          {
+            "id": "decision_by",
+            "type": "string",
+            "name": "Decided By",
+            "storage": "keys"
+          },
+          {
+            "id": "evidence",
+            "type": "string",
+            "name": "Status Evidence",
+            "storage": "keys"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "values"
+          }
+        ],
+        "user_access": [
+          "update"
+        ]
+      },
+      {
+        "id": "clause",
+        "name": "Source Clause",
+        "description": "The exact passage a date or term was read from, and how it was read.",
+        "fields": [
+          {
+            "id": "agreement_ref",
+            "type": "string",
+            "name": "Agreement",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "topic",
+            "type": "select",
+            "name": "Topic",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "renewal",
+              "notice",
+              "term",
+              "price",
+              "auto_renewal",
+              "other"
+            ]
+          },
+          {
+            "id": "quote",
+            "type": "string",
+            "name": "Quote",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "reference",
+            "type": "string",
+            "name": "Reference",
+            "storage": "keys"
+          },
+          {
+            "id": "reading",
+            "type": "string",
+            "name": "Reading",
+            "storage": "keys"
+          },
+          {
+            "id": "ambiguous",
+            "type": "select",
+            "name": "Ambiguous",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "yes",
+              "no"
+            ]
+          },
+          {
+            "id": "verified",
+            "type": "select",
+            "name": "Verified",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "yes",
+              "no"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "deadline",
+        "name": "Deadline",
+        "description": "One dated obligation on an agreement (notice, renewal, expiry, warranty end, review).",
+        "fields": [
+          {
+            "id": "agreement_ref",
+            "type": "string",
+            "name": "Agreement",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "kind",
+            "type": "select",
+            "name": "Kind",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "notice",
+              "renewal",
+              "expiry",
+              "warranty_end",
+              "review",
+              "custom"
+            ]
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "name": "Title",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "date",
+            "type": "string",
+            "name": "Date",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "basis",
+            "type": "select",
+            "name": "Basis",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "calendar",
+              "business"
+            ]
+          },
+          {
+            "id": "owner",
+            "type": "string",
+            "name": "Owner",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "open",
+              "done",
+              "cancelled"
+            ]
+          },
+          {
+            "id": "done_on",
+            "type": "string",
+            "name": "Done On",
+            "storage": "keys"
+          },
+          {
+            "id": "evidence",
+            "type": "string",
+            "name": "Evidence",
+            "storage": "keys"
+          }
+        ]
+      },
+      {
+        "id": "decision",
+        "name": "Decision",
+        "description": "What was decided about an agreement, by whom and when.",
+        "fields": [
+          {
+            "id": "agreement_ref",
+            "type": "string",
+            "name": "Agreement",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "decision",
+            "type": "select",
+            "name": "Decision",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "renew",
+              "cancel",
+              "renegotiate"
+            ]
+          },
+          {
+            "id": "by",
+            "type": "string",
+            "name": "Decided By",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "decided_on",
+            "type": "string",
+            "name": "Decided On",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "keys"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -7,15 +7,25 @@ PDF comes back in Arabic, shaped and right to left.
 
 Version 2.0.0 merges the Presentations agent (`slides`) into this one: decks are read and produced here.
 
-No external service and no credential. Files come in as platform files (a person's upload in the chat, or one
-another agent saved) by `file_ref`; produced files go back as the call's files.
+No external service and no credential. A file comes in by its id, in `file_ref` (a file a member attached, or one
+another call handed over), and is read through the file proxy as bytes: its kind is what its bytes say. Produced
+files are handed over as the call's files, shared with the space.
+
+## Try
+
+- **Read with references**: "Read the attached lease and tell me the notice period and the renewal date, with page references."
+- **Extract from a scan**: "This invoice is a scan. Extract the invoice number, total and due date, and quote where each came from."
+- **Compare versions**: "Compare these two versions of the proposal and list exactly what changed."
+- **Arabic PDF**: "اكتب ملخص العقد في ملف PDF باللغة العربية، مع جدول بالمبالغ."
+- **Deck from findings**: "Read the attached Q3 review deck, chart numbers included, and make me a 16:9 deck of the five points that matter."
+- **Fill a form**: "Fill the attached PDF form with my company's details, and tell me which fields are still empty."
 
 ## Supported formats
 
 | Kind | Read | Produced |
 |---|---|---|
 | PDF with a text layer | yes, page by page, to the last page (up to 2,000) | yes (`produce_pdf`); merged, split, rotated; forms filled |
-| Scanned PDF pages, photos, scans (PNG, JPEG, WebP, GIF, TIFF) | through the chat's model (`read_pictures`), marked `from_picture` | — |
+| Scanned PDF pages, photos, scans (PNG, JPEG, WebP, GIF, TIFF) | through the session's model (`read_pictures`), marked `from_picture` | — |
 | Word `.docx` | yes, in parts of about 5,000 characters, to the end; tables where they stand; headers and footers | yes (`produce_docx`, `produce_fill_template`) |
 | PowerPoint `.pptx` | yes, slide by slide: titles, text, tables, chart numbers, speaker notes; pictures through the model | yes (`produce_pptx`, `produce_fill_template`) |
 | Text, Markdown, CSV | yes, in parts; UTF-8 (with or without BOM), UTF-16, Windows Arabic (cp1256) and Western (cp1252) | — |
@@ -38,8 +48,9 @@ another agent saved) by `file_ref`; produced files go back as the call's files.
 | `pdf_fields` | 0 | A PDF form's fields, types, values and options |
 | `pdf_fill` | 1 | The form filled from values, each checked first; read back; empty fields listed |
 
-None is schedulable: each works on a file someone hands it. Records: `extract` (what was read from which file,
-by window) and `output` (every file produced, by operation and source). Files: `source`.
+None is meant for a schedule: each works on a file someone hands it. Records: `extract` (what was read from which
+file, by window) and `output` (every file produced, by operation and source). No file is a record: a file is named by
+its id.
 
 ## Evidence, not opinion
 
@@ -73,8 +84,9 @@ field verified against it says so.
 
 ## Limits, and what is not verified
 
-- Files are at most 8 MB less 64 KB (the chat's limit), refused with their size before they are read.
-- OCR quality is the chat's model's. A scanned page is rendered at about 200 dpi, at most 2,000 pixels a side.
+- Files are at most 8 MB less 64 KB, this agent's own limit for what it reads and produces at once, refused with
+  their size before they are read.
+- OCR quality is the session's model's. A scanned page is rendered at about 200 dpi, at most 2,000 pixels a side.
 - A PDF's own text layer for Arabic is as the PDF stores it: some PDFs store Arabic in visual order or in
   presentation forms, and a quote may then not match word for word.
 - Arabic in a filled PDF form relies on the viewer redrawing the field (`NeedAppearances`); the stored value is
@@ -86,5 +98,5 @@ field verified against it says so.
 
 Sidra Office Supplies: the Riverside office lease and invoice INV-1043 as PDFs, the invoice again as a scan
 (a PNG), an Arabic summary of the lease, the Harbourline proposal in two versions, and the Q3 review deck, in
-`samples/` (`samples.yaml`). `tests/make_sample_pdfs.py` writes the PDFs and the scan, `tests/make_sample_decks.py`
+`samples/` (`samples.json`). `tests/make_sample_pdfs.py` writes the PDFs and the scan, `tests/make_sample_decks.py`
 the deck.

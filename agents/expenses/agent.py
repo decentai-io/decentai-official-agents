@@ -1,4 +1,4 @@
-"""The Expenses agent (see manifest.yaml).
+"""The Expenses agent (see manifest.json).
 
 Receipts into a claim with every extracted fact checked against the
 receipt's own text, assumptions kept apart from facts, duplicates

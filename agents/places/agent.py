@@ -1,4 +1,4 @@
-"""The Places and Distances agent (see manifest.yaml).
+"""The Places and Distances agent (see manifest.json).
 
 Stateless: every call reads the organization's Google Maps Platform
 key from the secret kept for it and asks Google. Nothing is kept, and

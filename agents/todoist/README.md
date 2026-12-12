@@ -7,6 +7,14 @@ carries them into your other lists without you asking.
 
 It speaks Todoist's unified API v1 (`api.todoist.com/api/v1`) through the repository's shared `standard.http` client.
 
+## Try
+
+- **What is due**: "What is due today or overdue in my Todoist?"
+- **Add a task**: "Add "Order twenty desk chairs" to my Office Move project, due next Friday, priority 1, labelled calls."
+- **Break it down**: "Under "Order twenty desk chairs" in Todoist, add sub-tasks to get three quotes and to book the delivery."
+- **Move it**: "Move "Chase the Northlight quote" in Todoist into the Office Move project."
+- **Keep lists in step**: "Every hour, check what I completed in Todoist and mark the matching items done in my Tasks list."
+
 ## Functions
 
 | Function | Level | What it does |
@@ -26,7 +34,7 @@ It speaks Todoist's unified API v1 (`api.todoist.com/api/v1`) through the reposi
 | `tasks_delete` | 3 | Deletes a task and its sub-tasks: it can't be taken back |
 | `comments_add` | 3 | Comments on a task: everyone the project is shared with sees it |
 | `sync_watch` | 1 | Starts a watch on completions, in all projects or one, from now or from `since` |
-| `sync_completed` | 1 | What was completed since the last check, oldest first; **schedulable** |
+| `sync_completed` | 1 | What was completed since the last check, oldest first; **on a schedule** |
 | `watches_list` | 0 | The completion watches, with project, account and source |
 | `watches_close` | 1 | Stops a watch for good |
 
@@ -73,12 +81,12 @@ archived closes itself and is named in `closed`. Cursors are written only after 
 ## Setup
 
 1. In the [Todoist App Management console](https://developer.todoist.com/appconsole.html), create an app.
-2. Set its **OAuth redirect URL** to the one the platform shows under **Settings → Connected apps** for `todoist`.
-3. Copy the app's client id and secret there as provider `todoist`.
-4. Install this agent, open its Credentials tab, and **Connect**. The sign-in asks for `data:read_write` and
+2. Set its **OAuth redirect URL** to the api node's redirect address (its own address, with the path `/redirect`).
+3. Register the app's client id and secret with DecentAI as a provider's app for provider `todoist`.
+4. Install this agent; a member connects the account in the space's secrets (a run never connects one). The sign-in asks for `data:read_write` and
    `data:delete`.
 
-Todoist tokens do not expire. A revoked one answers `kind: auth`.
+Todoist tokens do not expire. A revoked one is answered with words that say to reconnect it.
 
 ## What it will not do, and what is not verified
 

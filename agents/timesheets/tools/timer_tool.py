@@ -1,4 +1,4 @@
-"""A start/stop timer: one running at a time, kept as a record so it survives the chat's process ending. Stopping it
+"""A start/stop timer: one running at a time, kept as a record so it survives the run ending. Stopping it
 logs the time on the project, rounded to the quarter hour, on the day it started in the person's zone. A timer left
 running for more than a working day is not logged without asking: it was probably forgotten."""
 

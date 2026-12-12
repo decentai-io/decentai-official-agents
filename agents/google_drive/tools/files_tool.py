@@ -2,9 +2,9 @@
 
 - **Shared drives everywhere.** A search reads every drive (``corpora=allDrives``); a folder's listing reads the
   drive it is in; every request naming a file says ``supportsAllDrives``.
-- **A download is held to what a chat file can be** (8 MiB less 64 KiB): a file Drive says is bigger is refused before
-  a byte is read, with its link. A Google file is exported to the format asked (PDF, Word, Excel, PowerPoint, text);
-  a spreadsheet tab as CSV is written here, UTF-8 with a BOM so Excel reads Arabic.
+- **A download is held to what a file handed over can be** (8 MiB less 64 KiB): a file Drive says is bigger is refused
+  before a byte is read, with its link. A Google file is exported to the format asked (PDF, Word, Excel, PowerPoint,
+  text); a spreadsheet tab as CSV is written here, UTF-8 with a BOM so Excel reads Arabic.
 - **An upload** of up to 5 MB is one multipart request; a bigger one is a resumable session, as Google asks.
 """
 
@@ -232,8 +232,8 @@ class FilesTool(ToolBase):
                                f"in as it is (leave format out).")
             size = int(item.get("size") or 0)
             if size > FILE_MOST:
-                return refused(f"'{name}' is {human_size(size)}; at most {human_size(FILE_MOST)} can be brought into "
-                               f"the chat. It was not downloaded. Open it in Drive instead: {link}", "too_large",
+                return refused(f"'{name}' is {human_size(size)}; at most {human_size(FILE_MOST)} can be handed over "
+                               f"as a file. It was not downloaded. Open it in Drive instead: {link}", "too_large",
                                size=size, limit=FILE_MOST, link=link)
             filename = file_name(name)
             await call.progress(f"Downloading {filename}")
@@ -285,7 +285,7 @@ class FilesTool(ToolBase):
         filename = with_extension(file_name(f"{item.get('name')} - {tab['tab']}"), ".csv")
         if len(raw) > FILE_MOST:
             return refused(f"'{filename}' would be {human_size(len(raw))}; at most {human_size(FILE_MOST)} can be "
-                           f"brought into the chat. Read it with sheets_read instead.", "too_large",
+                           f"handed over as a file. Read it with sheets_read instead.", "too_large",
                            size=len(raw), limit=FILE_MOST)
         return {"file_ref": call.give(filename, raw), "filename": filename, "size": len(raw),
                 "tab": tab["tab"], "rows": len(rows)}, "success"
@@ -297,13 +297,14 @@ class FilesTool(ToolBase):
             return no_account(why)
         inputs = call.inputs
         try:
-            path = await call.file(str(inputs["file_ref"]))
+            # The file proxy gives bytes only: the name asked for is the one it goes under.
+            path = await call.file(str(inputs["file_ref"]), name=str(inputs.get("name") or "").strip())
         except ResourceDenied:
-            return refused(f"{inputs['file_ref']} is no file of this chat's.", "not_found")
+            return refused(f"{inputs['file_ref']} is no file of this space's.", "not_found")
         name = str(inputs.get("name") or path.name).strip()
         size = path.stat().st_size
         if size > FILE_MOST:
-            return refused(f"The file is {human_size(size)}, more than the {human_size(FILE_MOST)} a chat file may "
+            return refused(f"The file is {human_size(size)}, more than the {human_size(FILE_MOST)} a file may "
                            f"be.", "too_large", size=size, limit=FILE_MOST)
         raw = await asyncio.to_thread(path.read_bytes)
         mime = mime_of(name)

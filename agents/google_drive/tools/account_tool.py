@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from standard import ResourceDenied, ToolBase
+from standard import ToolBase
 
-from .common import HttpError, addresses, connect, refused
+from .common import HttpError, addresses, connect
 
 
 class AccountTool(ToolBase):
@@ -35,13 +35,3 @@ class AccountTool(ToolBase):
         if quota.get("limit") not in (None, ""):
             result["total_bytes"] = int(quota["limit"])
         return result, "success"
-
-    async def connect(self, call):
-        """Another Google account (or the first): the person signs in on the platform's own form."""
-        try:
-            ref = await call.records.create("google", {})
-            secret = (await call.records.read("google", ref))["fields"]
-        except ResourceDenied as refusal:
-            return refused(f"No account was connected: {refusal}", "refused")
-        address = str(secret.get("account") or "")
-        return {"connected": True, "account": address, "accounts": await addresses(call)}, "success"

@@ -1,4 +1,4 @@
-"""The Timesheets agent (see manifest.yaml).
+"""The Timesheets agent (see manifest.json).
 
 Where the week went, by project: hours logged by hand or turned from
 calendar meetings by the user's own rules or run on a timer, a week

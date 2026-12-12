@@ -1,5 +1,5 @@
 """Reading mail whole, and keeping it in order: search, a folder's newest, one message, a conversation, attachments
-saved into the chat, folders, and marking, moving and archiving."""
+handed over as files, folders, and marking, moving and archiving."""
 
 from __future__ import annotations
 
@@ -155,8 +155,8 @@ class MailTool(ToolBase):
                           f"from the message ({link.get('webLink') or 'in Outlook'}).", "unsupported")
         if size > FILE_MOST:
             link = (await graph.get(f"me/messages/{segment(message_id)}", params={"$select": "id,webLink"}))
-            raise Refused(f"“{name}” is {human_size(size)}; at most {human_size(FILE_MOST)} can be brought into the "
-                          f"chat. Open it from the message: {link.get('webLink') or 'in Outlook'}.", "too_large",
+            raise Refused(f"“{name}” is {human_size(size)}; at most {human_size(FILE_MOST)} can be handed over "
+                          f"as a file. Open it from the message: {link.get('webLink') or 'in Outlook'}.", "too_large",
                           size=size, limit=FILE_MOST)
         # The raw bytes ($value): a file as it is, an attached message as a .eml file.
         raw = await graph.download(f"{base}/$value", most=FILE_MOST, what=f"“{name}”",
@@ -166,7 +166,7 @@ class MailTool(ToolBase):
         if not raw:
             raise Refused(f"Outlook returned no bytes for “{name}”.", "empty")
         await call.progress(f"Saving {name} ({human_size(len(raw))})")
-        return {"file_ref": call.give(name, raw), "filename": name, "size": len(raw), "kind": kind}, "success"
+        return {"file_id": call.give(name, raw), "filename": name, "size": len(raw), "kind": kind}, "success"
 
     @guarded
     async def folders(self, call):

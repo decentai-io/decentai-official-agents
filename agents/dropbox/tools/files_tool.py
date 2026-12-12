@@ -23,8 +23,8 @@ SHARED_MOST = 1000
 def too_large(name: str, size: int, link: str = ""):
     way_out = (f" Open or download it from Dropbox instead: {link} (this link works for four hours)." if link else
                " Open it in Dropbox instead.")
-    return {"error": f"'{name}' is {human_size(size)}, and at most {human_size(FILE_MOST)} can be brought into the "
-                     f"chat. It was not downloaded.{way_out}",
+    return {"error": f"'{name}' is {human_size(size)}, and at most {human_size(FILE_MOST)} can be handed over as "
+                     f"a file. It was not downloaded.{way_out}",
             "kind": "too_large", "size": size, "limit": FILE_MOST, **({"link": link} if link else {})}, "error"
 
 
@@ -291,16 +291,17 @@ class FilesTool(ToolBase):
         inputs = call.inputs
         file_ref = str(inputs["file_ref"])
         try:
-            path = await call.file(file_ref)
+            # The file proxy gives bytes only: the name asked for is the one it goes under.
+            path = await call.file(file_ref, name=str(inputs.get("name") or "").strip())
         except ResourceDenied:
-            return {"error": f"Unknown file_ref '{file_ref}'.", "kind": "not_found"}, "error"
+            return {"error": f"No file {file_ref} is in this space.", "kind": "not_found"}, "error"
         size = path.stat().st_size
         name = str(inputs.get("name") or path.name).strip()
         wrong = bad_name(name)
         if wrong:
             return {"error": wrong, "kind": "invalid"}, "error"
         if size > FILE_MOST:
-            return {"error": f"The file is {human_size(size)}, over the {human_size(FILE_MOST)} a chat file can be.",
+            return {"error": f"The file is {human_size(size)}, over the {human_size(FILE_MOST)} a file can be.",
                     "kind": "too_large", "size": size, "limit": FILE_MOST}, "error"
         raw = path.read_bytes()
         on_conflict = str(inputs.get("on_conflict") or "rename")

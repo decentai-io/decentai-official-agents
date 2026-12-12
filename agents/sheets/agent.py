@@ -1,4 +1,4 @@
-"""The Spreadsheets agent (see manifest.yaml).
+"""The Spreadsheets agent (see manifest.json).
 
 Every number is read the way its column writes it and added in code, every match is a rule the person gave, every
 produced file is read back before it is returned, and the original is never modified. JSON and JSON Lines files are

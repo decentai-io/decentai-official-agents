@@ -52,7 +52,7 @@ def find_one(agents, ex, query):
 
 
 def attach(ex, filename, raw):
-    """A file a person attached to the chat."""
+    """A file a person attached: its id. The file proxy gives its bytes only, so an upload names it."""
     return ex.file(filename, raw)
 
 
@@ -78,9 +78,8 @@ class TestThePackage:
             "files_move": 2, "files_restore": 2, "files_delete": 3, "sharing_permissions": 0,
             "sharing_invite": 3, "sharing_link": 3, "sharing_revoke": 3, "changes_watch": 1, "changes_new": 1,
             "watches_list": 0, "watches_close": 1}
-        new = agents["dropbox"].function("changes_new")
-        assert new["schedulable"] is True and "model" not in new["calls"]
-        assert [f["id"] for f in agents["dropbox"].manifest["functions"] if f.get("schedulable")] == ["changes_new"]
+        functions = agents["dropbox"].manifest["functions"]
+        assert [f["id"] for f in functions if "Safe to run on a schedule" in f["description"]] == ["changes_new"]
 
     def test_every_function_takes_an_account(self, agents):
         for function in agents["dropbox"].manifest["functions"]:
@@ -89,11 +88,11 @@ class TestThePackage:
 
     def test_who_and_what_was_shared_are_kept_encrypted(self, agents):
         share = resource(agents["dropbox"].manifest, "data", "share")
-        stored = {f["name"]: f["storage"] for f in share["fields"]}
+        stored = {f["id"]: f.get("storage", "values") for f in share["fields"]}
         assert {name for name, where in stored.items() if where == "keys"} == {
             "item_id", "kind", "role", "status", "account"}
         watch = resource(agents["dropbox"].manifest, "data", "watch")
-        assert {f["name"]: f.get("options") for f in watch["fields"]}["status"] == ["active", "watching", "closed"]
+        assert {f["id"]: f.get("options") for f in watch["fields"]}["status"] == ["active", "watching", "closed"]
 
     def test_the_secret_is_a_dropbox_sign_in_whose_identity_is_a_post(self, agents):
         secret = resource(agents["dropbox"].manifest, "secrets", "dropbox")
@@ -103,7 +102,7 @@ class TestThePackage:
         assert oauth["identity"] == {
             "url": "https://api.dropboxapi.com/2/users/get_current_account",
             "method": "POST", "field": "email"}
-        assert [f["name"] for f in secret["fields"]] == ["api_base_url"]
+        assert [f["id"] for f in secret["fields"]] == ["api_base_url"]
 
     def test_no_list_returns_more_than_twenty_five_rows(self, agents):
         for function in agents["dropbox"].manifest["functions"]:
@@ -156,7 +155,7 @@ class TestFinding:
         ex, _ = executor(dropbox)
         result, status = invoke(agents, ex, "files_list",
                                 {"folder_path": "/Contracts/Nope"})
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "has no folder at" in result["error"]
         assert "/Contracts/Nope" in result["error"]
 
     def test_shared_with_me_says_who_shared(self, agents, dropbox):
@@ -216,7 +215,7 @@ class TestFetching:
         row = find_one(agents, ex, "Scanned archive")
         result, status = invoke(agents, ex, "files_download", {"item_id": row["item_id"]})
         assert status == "error", result
-        assert result["kind"] == "too_large" and f'"limit": {FILE_MOST}' in result["error"]
+        assert "was not downloaded" in result["error"] and f'"limit": {FILE_MOST}' in result["error"]
         assert human_size(len(raw)) in result["error"]
         assert "https://uc.dl.dropboxusercontent.com/" in result["error"] and "four hours" in result["error"]
         assert dropbox.downloads == []
@@ -255,7 +254,7 @@ class TestChanging:
         for content in (NOTICE, NOTICE + b"% second copy\n"):
             ref = attach(ex, "renewal notice.pdf", content)
             result, status = invoke(agents, ex, "files_upload", {
-                "file_ref": ref, "folder_path": "/Contracts"}, chat_level=3)
+                "file_ref": ref, "folder_path": "/Contracts", "name": "renewal notice.pdf"}, chat_level=3)
             assert status == "success", result
             names.append(result["item"]["name"])
             assert result["item"]["folder"] == "/Contracts"
@@ -267,10 +266,12 @@ class TestChanging:
         lease = find_one(agents, ex, "lease")
         ref = attach(ex, "Riverside office lease.pdf", NOTICE)
         refused, status = invoke(agents, ex, "files_upload", {
-            "file_ref": ref, "folder_path": "/Contracts", "on_conflict": "fail"}, chat_level=3)
+            "file_ref": ref, "folder_path": "/Contracts", "on_conflict": "fail",
+            "name": "Riverside office lease.pdf"}, chat_level=3)
         assert status == "error" and "Riverside office lease.pdf" in refused["error"]
         result, status = invoke(agents, ex, "files_upload", {
-            "file_ref": ref, "folder_path": "/Contracts", "on_conflict": "replace"}, chat_level=3)
+            "file_ref": ref, "folder_path": "/Contracts", "on_conflict": "replace",
+            "name": "Riverside office lease.pdf"}, chat_level=3)
         assert status == "success", result
         assert result["item"]["item_id"] == lease["item_id"]
         assert dropbox.by_path("/Contracts/Riverside office lease.pdf")["_content"] == NOTICE
@@ -318,8 +319,8 @@ class TestChanging:
         ex, _ = executor(dropbox)
         ref = attach(ex, "renewal notice.pdf", NOTICE)
         result, status = invoke(agents, ex, "files_upload", {
-            "file_ref": ref, "folder_path": "/Contracts"}, chat_level=3)
-        assert status == "error" and result["kind"] == "unknown"
+            "file_ref": ref, "folder_path": "/Contracts", "name": "renewal notice.pdf"}, chat_level=3)
+        assert status == "error" and "whether it was done is unknown" in result["error"]
         assert dropbox.uploads == ["renewal notice.pdf"]
 
     def test_a_change_needs_the_chats_trust(self, agents, dropbox):
@@ -487,7 +488,7 @@ class TestWatchingChanges:
         ex, provider = executor(dropbox)
         result, status = invoke(agents, ex, "changes_watch",
                                 {"folder_path": "/Nope"}, chat_level=1)
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "has no folder at" in result["error"]
         assert provider.data == {}
 
 
@@ -495,13 +496,13 @@ class TestTheConnection:
     def test_an_expired_token_says_reconnect_and_writes_nothing(self, agents, dropbox):
         ex, provider = executor(dropbox, access_token="expired")
         result, status = invoke(agents, ex, "files_search", {"query": "lease"})
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnects the account" in result["error"]
         assert "reconnect" in result["error"]
         result, status = invoke(agents, ex, "changes_watch", {}, chat_level=1)
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnects the account" in result["error"]
         result, status = invoke(agents, ex, "sharing_invite", {
             "item_id": "/Contracts", "recipients": [DANA]}, chat_level=3)
-        assert status == "error" and result["kind"] == "auth"
+        assert status == "error" and "reconnects the account" in result["error"]
         assert provider.data == {}
 
     def test_no_credential_is_a_plain_answer(self, agents):
@@ -514,7 +515,7 @@ class TestTheConnection:
         dropbox.rate_limited, dropbox.retry_after = 1, "60"
         ex, _ = executor(dropbox)
         result, status = invoke(agents, ex, "files_search", {"query": "lease"})
-        assert status == "error" and result["kind"] == "rate"
+        assert status == "error" and "Dropbox is busy" in result["error"]
         assert "60 seconds" in result["error"]
 
     def test_a_short_retry_after_is_waited_out(self, agents, dropbox):
@@ -645,7 +646,7 @@ class TestVersions:
         ex, _ = executor(dropbox)
         result, status = invoke(agents, ex, "files_restore",
                                 {"item_id": "/Contracts/Riverside office lease.pdf"}, chat_level=2)
-        assert status == "error" and result["kind"] == "invalid"
+        assert status == "error" and "Name the version to restore" in result["error"]
         assert "files/restore" not in dropbox.calls
 
 
@@ -701,7 +702,7 @@ class TestManyWatches:
         found, _ = invoke(agents, ex, "changes_new", {}, chat_level=1)
         assert found["checked"] == 1 and found["changes"] == []
         missing, status = invoke(agents, ex, "watches_close", {"watch_ref": "data_999"}, chat_level=1)
-        assert status == "error" and missing["kind"] == "not_found"
+        assert status == "error" and "There is no watch data_999" in missing["error"]
 
     def test_an_earlier_versions_watching_status_still_counts(self, agents, dropbox):
         ex, provider = executor(dropbox)
@@ -718,13 +719,13 @@ class TestBusyAndArabic:
         lease = find_one(agents, ex, "lease")
         dropbox.rate_limited, dropbox.retry_after = 1, "60"
         result, status = invoke(agents, ex, "files_download", {"item_id": lease["item_id"]})
-        assert status == "error" and result["kind"] == "rate"
+        assert status == "error" and "Dropbox is busy" in result["error"]
 
     def test_an_arabic_name_is_uploaded_listed_and_fetched_whole(self, agents, dropbox):
         ex, _ = executor(dropbox)
         name = "عقد الإيجار.pdf"
         uploaded, status = invoke(agents, ex, "files_upload", {
-            "file_ref": attach(ex, name, LEASE), "folder_path": "/Contracts"}, chat_level=2)
+            "file_ref": attach(ex, name, LEASE), "folder_path": "/Contracts", "name": name}, chat_level=2)
         assert status == "success", uploaded
         assert uploaded["item"]["name"] == name
         listed, _ = invoke(agents, ex, "files_list", {"folder_path": "/Contracts"})

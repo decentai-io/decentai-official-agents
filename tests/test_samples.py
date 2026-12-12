@@ -1,58 +1,59 @@
-"""Every samples.yaml fits its own manifest as the platform loads it (agents.md §10; api_server/src/agents/samples.py):
-its files exist and fit their resource, its records' fields are declared, typed right and the required ones given,
-each "@ref" names a row before it; and the dates the example prompts name are the dates the sheets hold."""
+"""Every samples.json fits its own manifest as the api node loads it (decentai docs/6-api/13-agents.md#samples): its
+files exist and are small, its records are of a kind of data the manifest declares, each thing kept where its field
+says and typed right, the required ones given, and each "@ref" names a row before it; and the dates the example
+prompts name are the dates the samples hold."""
 
+import json
 import re
 from datetime import date
 from decimal import Decimal
 
 import pytest
-import yaml
 
-from tests.harness import Agents, Chat, Records, Refusal, file_type
+from tests.harness import Agents, Records, Refusal, file_type
 
 AGENTS = Agents().folders
-WITH_SAMPLES = sorted(agent_id for agent_id, folder in AGENTS.items() if (folder / "samples.yaml").is_file())
+WITH_SAMPLES = sorted(agent_id for agent_id, folder in AGENTS.items() if (folder / "samples.json").is_file())
 POINTER = re.compile(r"@([a-z][a-z0-9_]{0,39})")
 
 
-def sheet(agent_id: str) -> dict:
-    return yaml.safe_load((AGENTS[agent_id] / "samples.yaml").read_text(encoding="utf-8"))
+def samples(agent_id: str) -> dict:
+    return json.loads((AGENTS[agent_id] / "samples.json").read_text(encoding="utf-8"))
+
+
+def fields(row: dict) -> dict:
+    return {**row.get("keys", {}), **row.get("values", {})}
 
 
 def problems(agent_id: str) -> list[str]:
     folder = AGENTS[agent_id]
-    manifest = yaml.safe_load((folder / "manifest.yaml").read_text(encoding="utf-8"))
-    declared = {r["id"]: (kind, r) for kind in ("secrets", "data", "files")
-                for r in (manifest.get("resources") or {}).get(kind) or []}
-    found, made = sheet(agent_id), set()
-    wrong = [] if 0 < len(str(found.get("story") or "")) <= 200 else ["story: 1 to 200 characters"]
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    kinds = {kind["id"]: kind for kind in (manifest.get("records") or {}).get("data") or []}
+    found, made = samples(agent_id), set()
+    wrong = [] if str(found.get("story") or "").strip() else ["story: words for the member"]
     if len(found.get("records") or []) + len(found.get("files") or []) > 200:
         wrong.append("more than 200 rows")
     for row in found.get("files") or []:
-        kind, resource = declared.get(row.get("resource"), ("", {}))
         path = folder / str(row.get("path"))
-        if kind != "files" or not path.is_file() or path.stat().st_size > 2 * 1024 * 1024:
-            wrong.append(f"{row}: a files resource's file, at most 2 MiB")
-        elif Chat.unfit(resource, path.name, path.stat().st_size):
-            wrong.append(Chat.unfit(resource, path.name, path.stat().st_size))
+        if not path.is_file() or path.stat().st_size > 2 * 1024 * 1024:
+            wrong.append(f"{row}: a file, at most 2 MiB")
+        wrong += [f"{row['ref']}: two rows have it"] if row.get("ref") in made else []
         made.add(row.get("ref"))
     for row in found.get("records") or []:
-        kind, resource = declared.get(row.get("resource"), ("", {}))
-        given = {name: value for name, value in (row.get("fields") or {}).items()
-                 if not (isinstance(value, str) and POINTER.fullmatch(value))}
-        pointed = [value[1:] for value in (row.get("fields") or {}).values()
-                   if isinstance(value, str) and POINTER.fullmatch(value)]
-        wrong += [f"{row['resource']}: @{name} names no row before it" for name in pointed if name not in made]
-        if kind not in ("data", "secrets"):
-            wrong.append(f"{row.get('resource')}: not a data or secrets resource")
+        kind = kinds.get(row.get("kind"))
+        if kind is None:
+            wrong.append(f"{row.get('kind')}: no kind of data of the manifest")
             continue
+        pointed = [value[1:] for value in fields(row).values() if isinstance(value, str) and POINTER.fullmatch(value)]
+        wrong += [f"{row['kind']}: @{name} names no row before it" for name in pointed if name not in made]
+        given = {where: {name: value for name, value in row.get(where, {}).items()
+                         if not (isinstance(value, str) and POINTER.fullmatch(value))} for where in ("keys", "values")}
         try:
-            Records.split(resource, given)
+            Records.written(kind, given["keys"], given["values"])
         except Refusal as refused:
-            wrong.append(f"{row['resource']}: {refused}")
-        wrong += [f"{row['resource']}: {f['name']} is required" for f in resource.get("fields") or []
-                  if f.get("required") and f["type"] not in ("secret", "form") and f["name"] not in row["fields"]]
+            if not (pointed and "must have" in str(refused)):
+                wrong.append(f"{row['kind']}: {refused}")
+        wrong += [f"{row['ref']}: two rows have it"] if row.get("ref") in made else []
         made.add(row.get("ref"))
     return wrong
 
@@ -62,36 +63,36 @@ def test_the_agents_that_keep_records_ship_samples():
 
 
 @pytest.mark.parametrize("agent_id", WITH_SAMPLES)
-def test_each_sheet_fits_its_manifest(agent_id):
+def test_each_one_fits_its_manifest(agent_id):
     assert problems(agent_id) == []
 
 
 def test_the_renewals_keep_their_notice_deadlines():
     """The lease the example prompt names: renews 1 March 2027 with 90 days' notice, so the day to act is 1 December
     2026."""
-    leases = [row for row in sheet("tasks")["records"]
-              if row["resource"] == "agreement" and row["fields"]["kind"] == "lease"]
-    assert leases and leases[0]["fields"]["notice_deadline"] == "2026-12-01"
-    assert leases[0]["fields"]["renewal_date"] == "2027-03-01"
+    leases = [fields(row) for row in samples("tasks")["records"]
+              if row["kind"] == "agreement" and fields(row)["kind"] == "lease"]
+    assert leases and leases[0]["notice_deadline"] == "2026-12-01"
+    assert leases[0]["renewal_date"] == "2027-03-01"
 
 
 def test_the_timesheet_week_has_one_short_day():
     """The week the example prompt names: 7 September 2026, every entry in its own ISO week, and by Thursday the 10th
     only Wednesday short."""
     by_day = {}
-    for row in sheet("timesheets")["records"]:
-        if row["resource"] != "entry":
+    for row in samples("timesheets")["records"]:
+        if row["kind"] != "entry":
             continue
-        fields = row["fields"]
-        year, week, _ = date.fromisoformat(fields["date"]).isocalendar()
-        assert fields["week"] == f"{year}-W{week:02d}", fields
-        by_day[fields["date"]] = by_day.get(fields["date"], Decimal(0)) + Decimal(fields["hours"])
+        found = fields(row)
+        year, week, _ = date.fromisoformat(found["date"]).isocalendar()
+        assert found["week"] == f"{year}-W{week:02d}", found
+        by_day[found["date"]] = by_day.get(found["date"], Decimal(0)) + Decimal(found["hours"])
     assert sorted(day for day, hours in by_day.items() if hours < 8) == ["2026-09-09"]
 
 
 def test_every_sample_file_is_small_and_plain():
     for agent_id in WITH_SAMPLES:
-        for item in sheet(agent_id).get("files") or []:
+        for item in samples(agent_id).get("files") or []:
             path = AGENTS[agent_id] / item["path"]
             assert path.stat().st_size < 200_000, path
             assert file_type(path.name) != "application/octet-stream", path

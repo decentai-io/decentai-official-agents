@@ -3,11 +3,20 @@
 "What was said in #showroom this morning?" — read as text, oldest first, with names instead of user ids. "Has anyone
 answered my question about the chairs?" — answered from the thread and the conversation after it. "Send Dana a
 message that the samples arrived" — Dana found by name or address, the text shown to you word for word, sent as you
-only when you say so. "Open the spreadsheet Omar shared" — brought into the chat. And "tell me whenever someone
+only when you say so. "Open the spreadsheet Omar shared" — handed over as a file. And "tell me whenever someone
 mentions me or messages me" — a watch that a schedule checks, waking the assistant only when something arrived.
 
 One person's Slack over the Slack Web API, signed in with a **user token**: the agent sees what that person sees,
 and what it sends is sent in their name. Several workspaces may be connected; every function takes `account`.
+
+## Try
+
+- **Catch up**: "What was said in #showroom on Slack this morning?"
+- **Did they answer**: "Has anyone answered my question about the chair delivery on Slack?"
+- **Answer it**: "Reply in that Slack thread that the drawings are coming Thursday, and show me the text first."
+- **Message someone**: "Send Dana a Slack message saying the samples arrived, and show me the text first."
+- **Read the file**: "Open the spreadsheet Omar shared in #finance on Slack and summarise it."
+- **Watch for me**: "Watch my Slack mentions and direct messages and tell me whenever something needs an answer."
 
 ## Functions
 
@@ -20,12 +29,12 @@ and what it sends is sent in their name. Several workspaces may be connected; ev
 | `messages_search` | 0 | Slack search (`in:#channel`, `from:@name`, `after:`, `on:`), newest first |
 | `messages_answered` | 0 | Whether anyone other than the person wrote after a message, in its thread or the conversation, and who |
 | `people_find` | 0 | Someone by address (`users.lookupByEmail`), full name, part of a name, `@handle` or user id; several matches come back as candidates |
-| `files_read` | 0 | A file shared in a conversation, brought into the chat (at most 8 MiB less 64 KiB) |
+| `files_read` | 0 | A file shared in a conversation, handed over as a file (at most 8 MiB less 64 KiB) |
 | `messages_send` | 3 | Text posted as the person to a conversation, optionally into a thread |
 | `messages_direct` | 3 | A direct message to one person by address, name or user id; the conversation is opened (`conversations.open`) if it never was |
 | `reactions_add`, `reactions_remove` | 3 | An emoji reaction as the person, or taken back |
 | `watch_start` | 1 | Start watching mentions, DMs, or both, from now; conversations can be left out |
-| `watch_new` | 1, schedulable | What arrived since the last check, oldest first, each row a mention or a dm |
+| `watch_new` | 1, on a schedule | What arrived since the last check, oldest first, each row a mention or a dm |
 | `watches_list` | 0 | The open watches (closed ones too, when asked) |
 | `watches_close` | 1 | Stop a watch for good |
 
@@ -71,15 +80,15 @@ handed on as usual.
 ## Setup
 
 1. At <https://api.slack.com/apps>, **Create New App** → *From scratch*, in the workspace it will be used with.
-2. Under **OAuth & Permissions**, add the redirect URL the platform shows on **Settings → Connected apps** for
-   provider `slack`. Slack takes only an https redirect URL.
+2. Under **OAuth & Permissions**, add the api node's redirect address (its own address, with the path
+   `/redirect`). Slack takes only an https redirect URL.
 3. Under **User Token Scopes** (not Bot Token Scopes) add: `channels:read`, `channels:history`, `groups:read`,
    `groups:history`, `im:read`, `im:history`, `im:write`, `mpim:read`, `mpim:history`, `users:read`,
    `users:read.email`, `search:read`, `chat:write`, `reactions:write`, `files:read`.
-4. Leave **token rotation** off. The platform then holds a long-lived user token; this agent never refreshes one.
-5. From **Basic Information**, copy the Client ID and Client Secret and register them under **Settings → Connected
-   apps** as provider `slack`.
-6. Install the agent, open its Credentials tab and connect. Every person connects their own account. An account
+4. Leave **token rotation** off. The engine then holds a long-lived user token; this agent never refreshes one.
+5. From **Basic Information**, copy the Client ID and Client Secret and register them with DecentAI as a
+   provider's app for provider `slack`.
+6. Install the agent; each member connects their own account in the space's secrets (a run never connects one). An account
    connected through 1.0.0 lacks `im:write`, `reactions:write` and `files:read`: reconnect it to use those.
 
 `api_base_url` on the credential exists for the tests' loopback Slack; leave it empty.

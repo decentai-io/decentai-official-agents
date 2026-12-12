@@ -23,7 +23,7 @@ class CombineTool(ToolBase):
         for entry in inputs["files"]:
             ref = str(entry["file_ref"])
             try:
-                book = await load(call, "source", ref)
+                book = await load(call, ref)
                 sheet = book.sheet()
                 problem = book.problem
             except Exception as exc:
@@ -39,7 +39,7 @@ class CombineTool(ToolBase):
             parts.append((name, filename, sheet))
 
         if not parts:
-            return {"error": "None of the files could be read.", "files": summary, "kind": "invalid"}, "error"
+            return {"error": "None of the files could be read.", "sources": summary, "kind": "invalid"}, "error"
 
         # The columns of the first file are what the others are held to: a branch that renamed or dropped one is
         # said, not smoothed over.
@@ -117,7 +117,7 @@ class CombineTool(ToolBase):
                 "combined": len(parts), "left_out": len(inputs["files"]) - len(parts),
                 "rows": len(all_rows), "sheets": check["sheets"],
                 **({"grand_total": grand_total} if grand_total is not None else {}),
-                "files": summary, "formulas_as_values": written.formulas, "verified": True}, "success"
+                "sources": summary, "formulas_as_values": written.formulas, "verified": True}, "success"
 
     @staticmethod
     def _sheet_name(wanted: str, taken: set) -> str:

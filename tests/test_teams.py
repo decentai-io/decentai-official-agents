@@ -48,7 +48,6 @@ class TestThePackage:
     def test_it_declares_the_shared_microsoft_account(self, agents):
         secret = resource(agents["teams"].manifest, "secrets", "microsoft")
         assert secret["oauth"]["scopes"] == SCOPES
-        assert secret["binding"] == {"cardinality": "many", "required": True}
         # Reading channel messages would need an administrator's consent for the one consent every agent shares.
         assert "ChannelMessage.Read.All" not in SCOPES
 
@@ -57,10 +56,13 @@ class TestThePackage:
         functions = {f["id"]: f for f in manifest["functions"]}
         assert {i for i, f in functions.items() if f["level"] == 3} == {"chats_send", "channels_post",
                                                                          "channels_reply"}
-        assert [i for i, f in functions.items() if f.get("schedulable")] == ["watches_check"]
-        assert functions["watches_check"]["level"] == 1 and "model" not in functions["watches_check"]["calls"]
-        assert len(manifest["agent"]["instructions"]) <= 4000 and len(manifest["agent"]["examples"]) <= 6
-        sent = {f["name"]: f["storage"] for f in resource(manifest, "data", "sent")["fields"]}
+        # The one check put on a schedule runs unattended: it is low, and its description says so.
+        assert functions["watches_check"]["level"] == 1 and "schedule" in functions["watches_check"]["description"]
+        assert len(manifest["agent_description"]) <= 1024
+        assert all(len(f["description"]) <= 1024 for f in functions.values())
+        assert "chats_missed" in functions["chats_missed"]["description"] or \
+            "What did I miss" in functions["chats_missed"]["description"]
+        sent = {f["id"]: f.get("storage", "values") for f in resource(manifest, "data", "sent")["fields"]}
         assert sent["text"] == sent["to"] == "values"
         for function in functions.values():
             assert "account" in function["inputs"]["properties"] or function["id"].startswith("watches_")
@@ -77,7 +79,7 @@ class TestAccounts:
         for name, inputs in (("chats_list", {}), ("chats_missed", {}),
                              ("chats_send", {"chat_id": DM_DANA, "text": "Hi"})):
             result, status = invoke(agents, ex, name, inputs, chat_level=3)
-            assert status == "error" and result["kind"] == "personal", result
+            assert status == "error", result
             assert "Teams needs a work or school account" in result["error"]
         assert graph.requests == []
         status = ok(agents, ex, "account_status")
@@ -86,7 +88,7 @@ class TestAccounts:
     def test_an_expired_connection_says_reconnect(self, agents, graph):
         ex, _ = executor(graph, access_token=token(oid="u-demo") + "x")
         result, status = invoke(agents, ex, "chats_list")
-        assert status == "error" and result["kind"] == "auth" and "reconnect" in result["error"].lower()
+        assert status == "error" and "reconnect" in result["error"].lower()
 
 
 class TestReading:
@@ -154,7 +156,7 @@ class TestReading:
     def test_an_unknown_chat_is_named_not_invented(self, agents, graph):
         ex, _ = executor(graph)
         result, status = invoke(agents, ex, "chats_read", {"chat_id": "19:nope@thread.v2"})
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "does not exist" in result["error"] and "nope" in result["error"]
 
     def test_a_busy_graph_is_waited_out(self, agents, graph):
         graph.throttle(2)
@@ -205,7 +207,7 @@ class TestSending:
                   chat_level=3)
         assert len(graph.chats) == 3 and made["chat_id"] not in (DM_DANA, OPS)
         result, status = invoke(agents, ex, "chats_send", {"to": "nobody@sidra.example", "text": "Hi"}, chat_level=3)
-        assert status == "error" and result["kind"] == "not_found"
+        assert status == "error" and "no person nobody@sidra.example" in result["error"]
 
     def test_a_name_is_not_an_address(self, agents, graph):
         ex, _ = executor(graph)
@@ -224,7 +226,7 @@ class TestSending:
         assert provider.data["sent"][first["sent_ref"]]["keys"]["status"] == "unknown"
         graph.drop_send = False
         again, status = invoke(agents, ex, "chats_send", words, chat_level=3)
-        assert status == "error" and again["kind"] == "unknown" and "again: true" in again["error"]
+        assert status == "error" and "unknown" in again["error"] and "again: true" in again["error"]
         assert len(graph.sends) == 1
         sent = ok(agents, ex, "chats_send", {**words, "again": True}, chat_level=3)
         assert sent["status"] == "sent" and len(graph.sends) == 2
@@ -299,7 +301,7 @@ class TestChannels:
     def test_reading_a_channel_says_an_administrator_must_consent(self, agents, graph):
         ex, _ = executor(graph)
         result, status = invoke(agents, ex, "channels_read", {"team_id": TEAM, "channel_id": GENERAL})
-        assert status == "error" and result["kind"] == "scope" and "administrator" in result["error"]
+        assert status == "error" and "administrator" in result["error"]
         posted = ok(agents, ex, "channels_post", {"team_id": TEAM, "channel_id": GENERAL, "text": "Hello"},
                     chat_level=3)
         result, status = invoke(agents, ex, "chats_replies", {"sent_ref": posted["sent_ref"]})

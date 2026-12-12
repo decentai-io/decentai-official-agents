@@ -1,0 +1,206 @@
+{
+  "story": "Sidra Office Supplies — Sami's Dubai trip, five receipts (one in Arabic, in dirhams), one policy.",
+  "files": [
+    {
+      "ref": "policy",
+      "path": "samples/travel-policy.md"
+    },
+    {
+      "ref": "hotel",
+      "path": "samples/receipt-hotel-2026-09-02.txt"
+    },
+    {
+      "ref": "dinner",
+      "path": "samples/receipt-dinner-2026-09-02.txt"
+    },
+    {
+      "ref": "taxi_a",
+      "path": "samples/receipt-taxi-2026-09-03.txt"
+    },
+    {
+      "ref": "taxi_b",
+      "path": "samples/receipt-taxi-2026-09-03-copy.txt"
+    },
+    {
+      "ref": "karak",
+      "path": "samples/receipt-karak-2026-09-03.txt"
+    }
+  ],
+  "records": [
+    {
+      "ref": "rule_1",
+      "kind": "rule",
+      "keys": {
+        "name": "meal_max_per_day",
+        "value": "150",
+        "quote": "Meals are reimbursed up to 150 USD per day.",
+        "source": "Travel policy, section 3"
+      },
+      "values": {}
+    },
+    {
+      "ref": "rule_2",
+      "kind": "rule",
+      "keys": {
+        "name": "hotel_max_per_night",
+        "value": "600",
+        "quote": "Hotels are reimbursed up to 600 USD per night.",
+        "source": "Travel policy, section 2"
+      },
+      "values": {}
+    },
+    {
+      "ref": "rule_3",
+      "kind": "rule",
+      "keys": {
+        "name": "receipt_required_above",
+        "value": "50",
+        "quote": "Any expense above 50 USD needs a receipt.",
+        "source": "Travel policy, section 1"
+      },
+      "values": {}
+    },
+    {
+      "ref": "rule_4",
+      "kind": "rule",
+      "keys": {
+        "name": "taxi_max_per_trip",
+        "value": "120",
+        "quote": "Taxis are reimbursed up to 120 USD per trip.",
+        "source": "Travel policy, section 4"
+      },
+      "values": {}
+    },
+    {
+      "ref": "rule_5",
+      "kind": "rule",
+      "keys": {
+        "name": "claim_within_days",
+        "value": "30",
+        "quote": "Claims are submitted within 30 days of the last receipt.",
+        "source": "Travel policy, section 1"
+      },
+      "values": {}
+    },
+    {
+      "ref": "rule_6",
+      "kind": "rule",
+      "keys": {
+        "name": "alcohol_allowed",
+        "value": "no",
+        "quote": "Alcohol is not reimbursed.",
+        "source": "Travel policy, section 3"
+      },
+      "values": {}
+    },
+    {
+      "ref": "dubai",
+      "kind": "claim",
+      "keys": {
+        "status": "draft",
+        "currency": "USD"
+      },
+      "values": {
+        "title": "Dubai trip, 2–3 September 2026",
+        "claimant": "Sami",
+        "note": "Customer visit to Cedar Clinic's Dubai branch."
+      }
+    },
+    {
+      "ref": "rc_hotel",
+      "kind": "receipt",
+      "keys": {
+        "claim_ref": "@dubai",
+        "file_ref": "@hotel",
+        "date": "2026-09-02",
+        "currency": "USD",
+        "category": "accommodation",
+        "status": "extracted"
+      },
+      "values": {
+        "filename": "receipt-hotel-2026-09-02.txt",
+        "merchant": "Creekside Suites",
+        "amount": 540,
+        "verified": "merchant, date, amount, currency"
+      }
+    },
+    {
+      "ref": "rc_dinner",
+      "kind": "receipt",
+      "keys": {
+        "claim_ref": "@dubai",
+        "file_ref": "@dinner",
+        "date": "2026-09-02",
+        "currency": "USD",
+        "category": "meals",
+        "status": "needs_review"
+      },
+      "values": {
+        "filename": "receipt-dinner-2026-09-02.txt",
+        "merchant": "Al Seef House Restaurant",
+        "amount": 184,
+        "verified": "merchant, date, amount, currency",
+        "note": "Over the 150 USD daily meal allowance."
+      }
+    },
+    {
+      "ref": "rc_taxi",
+      "kind": "receipt",
+      "keys": {
+        "claim_ref": "@dubai",
+        "file_ref": "@taxi_a",
+        "date": "2026-09-03",
+        "currency": "USD",
+        "category": "transport",
+        "status": "extracted"
+      },
+      "values": {
+        "filename": "receipt-taxi-2026-09-03.txt",
+        "merchant": "Careem",
+        "amount": 38,
+        "verified": "merchant, date, amount, currency"
+      }
+    },
+    {
+      "ref": "receipt_11",
+      "kind": "receipt",
+      "keys": {
+        "claim_ref": "@dubai",
+        "file_ref": "@taxi_b",
+        "date": "2026-09-03",
+        "currency": "USD",
+        "category": "transport",
+        "status": "duplicate",
+        "read_status": "extracted",
+        "duplicate_of": "@rc_taxi"
+      },
+      "values": {
+        "filename": "receipt-taxi-2026-09-03-copy.txt",
+        "merchant": "Careem",
+        "amount": 38,
+        "note": "Same ride, same amount, same time — the receipt was uploaded twice."
+      }
+    },
+    {
+      "ref": "receipt_12",
+      "kind": "receipt",
+      "keys": {
+        "claim_ref": "@dubai",
+        "file_ref": "@karak",
+        "date": "2026-09-03",
+        "currency": "AED",
+        "category": "meals",
+        "status": "extracted",
+        "read_status": "extracted",
+        "read_from": "text"
+      },
+      "values": {
+        "filename": "receipt-karak-2026-09-03.txt",
+        "merchant": "مقهى الكرك الذهبي",
+        "amount": 12.5,
+        "verified": "merchant, date, amount, currency",
+        "note": "Breakfast before the Cedar Clinic visit; in dirhams, so flagged in a USD claim."
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 """Finding, fetching and filing in OneDrive.
 
-Reads go straight to Graph. A download becomes a file of the chat (never larger than a chat file may be; a bigger
-one is refused before a byte is read, with its link). An upload takes a file handed to the call. Every change is a
+Reads go straight to Graph. A download is handed over as a file (never larger than FILE_MOST; a bigger one is refused
+before a byte is read, with its link). An upload takes a file by its id, given in the call. Every change is a
 change the person can undo in their own drive (level 2): a delete goes to the recycle bin.
 """
 
@@ -152,17 +152,17 @@ class FilesTool(ToolBase):
             return failed(error)
         if not data and row["size"] and not convert:
             return refused("OneDrive returned no content for that file.", "http")
-        return {"file_ref": call.give(filename, data), "filename": filename, "size": len(data)}, "success"
+        return {"file_id": call.give(filename, data), "filename": filename, "size": len(data)}, "success"
 
     # -- writes ------------------------------------------------------------------------------------------------
     async def upload(self, call):
         drive, refusal = await client(call)
         if drive is None:
             return refusal
-        file_ref, text = str(call.inputs.get("file_ref") or ""), call.inputs.get("text")
-        if bool(file_ref) == (text is not None):
-            return refused("Give either file_ref (a file handed to this call) or text (words to save as a new file), "
-                           "not both and not neither.")
+        file_id, text = str(call.inputs.get("file_id") or ""), call.inputs.get("text")
+        if bool(file_id) == (text is not None):
+            return refused("Give either file_id (a file's id) or text (words to save as a new file), not both and "
+                           "not neither.")
         if text is not None:
             # Words the person gave, saved as a file of their own: UTF-8, with the name they chose.
             name = str(call.inputs.get("name") or "").strip()
@@ -171,15 +171,16 @@ class FilesTool(ToolBase):
             data = str(text).encode("utf-8")
         else:
             try:
-                path = await call.file(file_ref)
+                # A file comes with no name of its own: the name given, else its id and what its bytes say it is.
+                path = await call.file(file_id, name=str(call.inputs.get("name") or "").strip())
             except ResourceDenied:
-                return refused(f"No file '{file_ref}' was handed to this call; attach it to the chat first.",
-                               "not_found")
-            name = str(call.inputs.get("name") or path.name).strip()
+                return refused(f"There is no file {file_id} that this call may read: give the id of a file shared "
+                               f"with this space.", "not_found")
+            name = path.name
             size = path.stat().st_size
             if size > FILE_MOST:
-                return refused(f"The file is {human_size(size)}, more than the {human_size(FILE_MOST)} a chat file "
-                               f"may be.", "too_large")
+                return refused(f"The file is {human_size(size)}, more than the {human_size(FILE_MOST)} a file "
+                               f"uploaded here may be.", "too_large")
             data = await asyncio.to_thread(path.read_bytes)
         if not name or "/" in name or "\\" in name:
             return refused("Give the file a name without slashes.")
@@ -266,7 +267,7 @@ class FilesTool(ToolBase):
                     break
                 except HttpError as error:
                     if error.kind == "auth" and attempt == 1 and not renewed:
-                        # A long batch can outlive its access token: the platform hands a fresh one on a new read.
+                        # A long batch can outlive its access token: a fresh one is handed over on a new read.
                         renewed = True
                         fresh, _ = await drive_for(call)
                         if fresh is not None:

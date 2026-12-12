@@ -1,0 +1,175 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "code_runner",
+  "agent_name": "Code",
+  "agent_version": "2.0.0",
+  "agent_description": "Writes a Python program for what you ask and runs it once you allow it. You see the program first, with what it is for and everything it needs: the packages it installs, the hosts it reaches, the tokens it uses and the files it reads. It gives back what the program printed and the files it made. pandas, numpy, matplotlib, openpyxl, python-docx and other common packages come with it, so most programs install nothing and reach nothing. Use it when the work needs a program and no other agent does it: a calculation over files, reshaping or merging data, a chart, a file conversion, calling a web API. A program reaches only this agent's hosts: the package index (pypi.org, files.pythonhosted.org) and the hosts a member adds to this agent in its settings. Any other host is refused, and so is every address that is not public: a web API needs its host added first. The program runs alone in a sandbox and cannot ask anyone anything.",
+  "network_hosts": [
+    "pypi.org",
+    "files.pythonhosted.org"
+  ],
+  "memory_mib": 1024,
+  "cpu": 1,
+  "pids": 256,
+  "functions": [
+    {
+      "id": "program_run",
+      "name": "Write And Run",
+      "description": "Write a Python program for the goal, put it before the person with what it needs, and run it when they allow it; do not ask them for permission yourself first. Write the goal in full: what to work out, from which files, what to give back; every detail goes in it. Pass the ids of the files it reads in files. The result says how it ended. done: report what output says, and never state a number output does not show; the files it made are handed over with the call: name them, and never write a link or an address for one. declined: the person said no; say so, and do not call again with the same request unless they ask. unanswered: nobody answered. failed: say what went wrong in the result's words. earlier_failure: a program before the last one failed, which is why another was shown; say so, in its words. A file listed in not_returned was too large or past the tenth: say so. To change a program that ran, call again with its code in code and the change in goal. Up to three programs in all.",
+      "level": 2,
+      "timeout_seconds": 1500,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "goal"
+        ],
+        "properties": {
+          "goal": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "What the program should do, in full: it cannot ask anything."
+          },
+          "files": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "description": "A file's id. In the program's working directory it is named by its id, with the extension its bytes say."
+            },
+            "description": "The files the program reads: ten at most."
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "A program to start from, for changing one that ran before."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "outcome",
+          "summary"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "done",
+              "failed",
+              "declined",
+              "unanswered"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "programs_shown": {
+            "type": "integer"
+          },
+          "earlier_failure": {
+            "type": "string"
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "installed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files the program made, handed over with the call: ten at most.",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The file's id."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "file_ref": {
+                  "type": "string",
+                  "description": "The file's id, as before."
+                },
+                "filename": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "not_returned": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Files the program made that are not handed over, each with why: too large, or past the tenth."
+          }
+        }
+      }
+    }
+  ],
+  "records": {
+    "secrets": [
+      {
+        "id": "tokens",
+        "name": "Tokens",
+        "description": "A token or key a program sends to one host, kept by that host and used again for it.",
+        "fields": [
+          {
+            "id": "host",
+            "type": "string",
+            "name": "Host",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "token",
+            "type": "secret",
+            "name": "Token or key",
+            "required": true
+          }
+        ]
+      }
+    ]
+  }
+}

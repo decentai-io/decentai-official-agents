@@ -15,6 +15,13 @@ becomes approved or paid only on a named reviewer's word.
 
 No external service and no credential.
 
+## Try
+
+- **Build a claim**: "Turn these receipts into an expense claim for my Dubai trip."
+- **Check the rules**: "Which lines in my claim break the policy, and which rule does each break?"
+- **Submit**: "Submit the claim for approval."
+- **A photo, in dirhams**: "Add this photo of my karak receipt to the Dubai claim, and show the dirham total in dollars at 0.2723."
+
 ## Functions
 
 | Function | Level | What it does |
@@ -26,26 +33,28 @@ No external service and no credential.
 | `claims_workbook` | 1 | Receipts, Summary, Exceptions, Rules applied (and For information with rates): read back, handed back as the call's file |
 | `claims_set_status` | 1 | draft → submitted after the person confirms; approved, rejected, paid only with the reviewer's name |
 | `claims_delete` | 2 | A draft or rejected claim and its receipt records, after the person confirms; files kept |
-| `receipts_read` | 1, uses the chat's model | One receipt (text, PDF, photo, scanned PDF) into a draft claim: merchant, date, currency, amount, category, each verified or assumed |
+| `receipts_read` | 1, uses the session's model | One receipt (text, PDF, photo, scanned PDF) into a draft claim: merchant, date, currency, amount, category, each verified or assumed |
 | `receipts_confirm` | 1 | A person confirms or corrects a receipt; required for manual receipts and anything needing review |
 | `receipts_not_duplicate` | 1 | A person's word that a flagged duplicate is a separate expense; never matched to that receipt again |
 | `receipts_delete` | 2 | A receipt taken out of a draft claim, after the person confirms; its duplicates released; file kept |
-| `policies_load` | 1, uses the chat's model | The known rules out of the policy, read whole (in windows when long, page by page when scanned), each with its sentence and place |
+| `policies_load` | 1, uses the session's model | The known rules out of the policy, read whole (in windows when long, page by page when scanned), each with its sentence and place |
 | `policies_set_rule` | 1 | One rule set or corrected by a person |
 | `policies_get` | 0 | The rules in force, with their sources |
 
-None is schedulable: reading receipts and policies needs the model, and
-the rest is done while a person is there.
+None is meant for a schedule: reading receipts and policies needs the
+model, and the rest is done while a person is there.
 
-Records: `claim`, `receipt`, `rule` (rules are editable on the page).
-Files: `receipt_file`, `policy_file` (or a file handed to the call), at
-most 8 MiB less 64 KiB; a larger one is refused before it is read. The
-workbook goes back as the call's file.
+Records: `claim`, `receipt`, `rule`. No file is a record: a receipt or
+a policy comes in by its file id (a file a member attached), read
+through the file proxy as bytes, and the `receipt` record keeps that id
+in `file_ref`. This agent reads a file of at most 8 MiB less 64 KiB; a
+larger one is refused before it is read. The workbook is handed over as
+the call's file, shared with the space.
 
 ## Photos and scans
 
 A photo (JPEG, PNG, WebP) is turned upright, brought to at most 2,000
-pixels a side and under 5 MB, and shown to the chat's model, which
+pixels a side and under 5 MB, and shown to the session's model, which
 copies the receipt's lines as printed (Arabic stays Arabic). A PDF with
 no text layer has its first four pages rendered (pypdfium2) and read
 the same way. The fields are then extracted from that text and checked
@@ -57,7 +66,7 @@ HEIC photos are refused with how to send them as JPEG.
 
 ## Facts and assumptions
 
-`receipts_read` asks the chat's model for the fields and then checks:
+`receipts_read` asks the session's model for the fields and then checks:
 
 - the **amount** must appear on the receipt as a money figure, or it is
   assumed; if a larger figure is printed, the note says so. Both decimal
@@ -130,7 +139,7 @@ Sidra Office Supplies: Sami's Dubai trip, a claim in draft with five
 text receipts (a hotel night, a dinner over the meal allowance, the
 same taxi ride twice, and a karak café receipt in Arabic, in dirhams),
 and the travel policy in `samples/` with its six rules already loaded
-(`samples.yaml`).
+(`samples.json`).
 
 ## Limits
 

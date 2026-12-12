@@ -3,42 +3,47 @@
 A meeting ends and three decisions were made. Say so, and they are saved
 in the "meetings" notebook; next month, ask what was decided about the
 office move and the note comes back. That is the whole domain — chosen to
-be small enough that the *platform's rules* are the only thing to notice.
+be small enough that the *engine's rules* are the only thing to notice.
 
-This agent exists to use **every feature the agents standard enforces**
-(the platform's `documentation/agents.md`). Read `manifest.yaml` top to
-bottom to learn what an agent may declare; read the tools to see how
-little code each feature needs.
+This agent exists to use **everything an agent's manifest can declare**
+(decentai's `docs/7-runtime/04-an-agents-manifest.md`). Read
+`manifest.json` top to bottom to learn what an agent may declare; read
+the tools to see how little code each part needs.
 
-## What each function is here to demonstrate
+## Try
 
-| Function | Level | The feature |
+- **Save a decision**: "Save a note in the "meetings" notebook: we agreed to move to the new office in November and Dana leads the furniture order."
+- **Find what you wrote**: "Find my notes about the Northlight chairs in the "suppliers" notebook and summarize them in three lines."
+- **Take a notebook with you**: "Export the "meetings" notebook as a file I can download."
+
+## What each function is here to show
+
+| Function | Level | What it shows |
 |---|---|---|
-| `notes_save` | 1 | A contained write: `record.create`/`record.update` on a data resource, and a scope (`notebook`) a policy can narrow. Uses `titlecase` — a dependency pinned in `requirements.txt`, carried inside the program. **`call.ask`** (`chat`): when a note with the same title is already there, it asks whether to update it or keep both — before any write, and keeping both when nobody can answer. |
-| `notes_get` | 0 | A read by reference, inside the notebook named: a note of another notebook is not found. Optional output fields travel only when present, because the output schema is enforced. |
-| `notes_find` | 0 | **`schedulable`**: a schedule may run it unattended, with no model and no approval. Searches titles and contents, every word of the query in any case. Uses `humanize`. **`call.say`** (`chat`): shows its matches as a table. Reads the person's one `settings` row and lists in the order it says. |
-| `notes_summarize` | 1 | **`model`**: the one way agent code thinks — `call.model` reaches the chat's model through the runtime; the stored key never enters the agent's process. |
-| `archive_export` | 2 | Files out: the export is handed to the person as the call's file (`call.give`); the runtime keeps it as the chat's file. A CSV starts with a byte order mark, so Excel reads Arabic as UTF-8. |
-| `archive_import` | 2 | Files in: a file handed to the call, or a document the person keeps in the `document` resource (`user_access: [create]`, the samples' file), validated whole before any note is written. A CSV may carry a byte order mark (Excel's "CSV UTF-8"). A note already in the notebook with the same title and content is skipped, so importing a file twice adds nothing. Reports what came in, in its own name, with the imported rows as a table. |
-| `sync_status` | 2 | Secrets: lists and reads the connection — `keys` readable, `values` encrypted. Reading a secret is `record.read` at level 2, so the function is level 2 too: a function's level is at least that of every runtime call it makes. With none kept it says so. |
-| `sync_push` | 3 | External and irreversible: above the chat's trust a person approves first. With no connection kept, the person is asked to fill it in on the resource's declared form. |
+| `notes_save` | 1 | A write to the space: a `note` record made or changed, inside the notebook named. Uses `titlecase`, a dependency pinned in `requirements.txt` and carried inside the program. **`call.ask`**: when a note with the same title is already there, it asks the members whether to update it or keep both — before any write, and keeping both when nobody can answer. |
+| `notes_get` | 0 | A read by ref, inside the notebook named: a note of another notebook is not found. Optional output fields travel only when present, because what a function gives is checked against its `outputs`. |
+| `notes_find` | 0 | Safe on a schedule: no model, no question. Searches titles and contents, every word of the query in any case. Uses `humanize`. **`call.say`**: tells the members its matches as a table. Reads the member's one `settings` record and lists in the order it says. |
+| `notes_summarize` | 1 | **The model**: `call.model` reaches the session's model through the runtime; no key ever enters the agent's process. |
+| `archive_export` | 2 | Files out: the export is handed over through the file proxy (`call.give`) and shared with the space; the output names it by its id. A CSV starts with a byte order mark, so Excel reads Arabic as UTF-8. |
+| `archive_import` | 2 | Files in: a file named by its id (one a member attached, or one a call handed over, such as an export), read with `call.file` and checked whole before any note is written. A CSV may carry a byte order mark (Excel's "CSV UTF-8"). A note already in the notebook with the same title and content is skipped, so importing a file twice adds nothing. Reports what came in, in its own name, with the imported rows as a table. |
+| `sync_status` | 2 | Secrets: lists and reads the connection — `keys` readable, `values` encrypted. Level 2 because it reads a secret. With none kept it says so. |
+| `sync_push` | 3 | Outside the space and not to be taken back: above the session's level a member approves first. With no connection kept, the members are asked a question that makes the secret, with the fields its kind declares. |
 
 Also on show: two pinned pip dependencies carried inside the program,
-the hosts it connects to (`network`, which for Note is none), JSON Schema
-on every input and output, sample data a person can load in one step, and
-the agent's own `instructions`.
+the hosts it connects to (`network_hosts`, which for Note is none, so it
+connects to nothing), a JSON Schema on every input and output, sample
+records and a sample file a member can load in one step, and guidance
+for the model written in the functions' descriptions — an agent has no
+instructions of its own.
 
 [`tests/test_note.py`](../../tests/test_note.py) runs every one of these
-functions in its program, over the standard's messages.
+functions in its program, over the lines a run and its runtime write.
 
-## The scope holds on every function
+## Every function stays inside its notebook
 
-`notebook` is a scope a deployment's policy can narrow. A scope only
-protects what every function binds: each function that touches notes
-takes `notebook` and binds it, `notes_get` and a `notes_save` by ref
-included, and a ref whose note is in another notebook is answered as
-not found. Had `notes_get` taken a ref alone, a policy that hides the
-"hr" notebook would hide nothing from anyone who has a ref.
+Each function that touches notes takes `notebook`, and a ref whose note
+is in another notebook is answered as not found. Had `notes_get` taken a
+ref alone, anyone with a ref could read a note of any notebook.
 
 ## Why the agent is `note` and the tool is `notes`
 
@@ -52,40 +57,40 @@ are worth one minute of thought at the start.
 `content` is a **string**, stored in **`keys`**. Both halves of that are
 deliberate:
 
-- `keys` are plaintext, filterable and **scalar**. The body is kept
-  where a filter can reach it, and so it cannot be an object.
-- `values` are encrypted at rest and may hold objects, but cannot be
-  filtered on, and `record.list` never returns them. A notebook of
-  private notes could keep the body there and give up searching it.
+- `keys` are plaintext, searchable and **scalar**. The body is kept
+  where a search can reach it, and so it cannot be an object.
+- `values` are encrypted and may hold objects, but are never searched.
+  A notebook of private notes could keep the body there and give up
+  searching it.
 
 Meanwhile the sync connection keeps its `api_token` in `values` and its
 `base_url` in `keys` — exactly right, because a token is something you
-must never show again and a hostname is how a person tells two
+must never show again and a host name is how a person tells two
 connections apart.
 
 ## Order
 
-The store lists records in the order they were written, and keeps no
-time of a change: a `settings` order of `created` or `updated` both list
+Records are listed in the order they were written, and no time of a
+change is kept: a `settings` order of `created` or `updated` both list
 the newest written first.
 
 ## The remote is simulated
 
 `sync_*` use a real secret but never make a network request: the digest
 `sync_push` returns is computed from the notes. That keeps the example
-safe and deterministic while still exercising the whole secret path —
+safe and deterministic while still going through the whole secret path —
 installing it asks a deployment to trust nothing outside itself.
 
 ## Copy it
 
 1. Copy this directory; give the copy a lowercase, stable id, the same
-   as the directory's name and `agent.id`.
+   as the directory's name and the manifest's `agent_id`.
 2. Rename `NoteAgent`: the program finds the one agent class in
    `agents/<id>/agent.py`.
-3. Keep only the resources your agent genuinely needs, the narrowest
-   `calls` and level for every function.
-4. Write `instructions` for the model: which function to start with,
-   what never to invent, what to ask.
+3. Keep only the kinds of records your agent genuinely needs, and the
+   lowest level for every function.
+4. Write the guidance for the model in each function's description:
+   when to use it, what never to invent, what to ask.
 5. Copy the tests beside it, make them about your agent, and run them.
 6. Build it (`publish/build.sh`), install it, use every function once,
    and run the standard's checklist before publishing.

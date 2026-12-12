@@ -1,4 +1,4 @@
-"""The Tasks agent (see manifest.yaml).
+"""The Tasks agent (see manifest.json).
 
 What you have to do, and everything that renews or expires, in one
 list. Proposals come out of notes with a quote behind each and become

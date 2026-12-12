@@ -1,4 +1,4 @@
-"""Secret-resource and level-3 external-action examples (simulated offline)."""
+"""A kind of secret, and a level-3 action outside the space (simulated: nothing leaves)."""
 
 import hashlib
 import json
@@ -10,9 +10,9 @@ class SyncTool(ToolBase):
     id = "sync"
 
     async def status(self, call):
-        # The remote is simulated; the CONNECTION is real — the secret's
-        # values arrive through record.read. A status asks nobody: with
-        # no connection kept, it says so.
+        # The remote is simulated; the CONNECTION is real: the secret's
+        # values arrive when it is read. A status asks nobody: with no
+        # connection kept, it says so.
         kept = await call.records.list("connection")
         if not kept:
             return {"connected": False, "remote": "unbound"}, "success"
@@ -26,7 +26,7 @@ class SyncTool(ToolBase):
         notebook = str(call.inputs["notebook"]).lower()
 
         try:
-            await call.records.secret("connection")  # asked of the person when none is kept
+            await call.records.secret("connection")  # the members are asked for one when none is kept
         except ResourceDenied:
             return {"error": "No sync connection is kept."}, "error"
 

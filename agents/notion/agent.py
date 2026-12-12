@@ -1,4 +1,4 @@
-"""The Notion agent (see manifest.yaml).
+"""The Notion agent (see manifest.json).
 
 One Notion workspace, as far as the person shared it with the
 integration while signing in: pages and databases found, read and

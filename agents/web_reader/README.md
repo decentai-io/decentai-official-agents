@@ -8,12 +8,17 @@ mention refunds".
 Reads a public web page, an online PDF, or a text or JSON URL with the
 same rules as Documents: the text in numbered parts with totals, the
 passages that contain a phrase with their section or page, and a copy
-handed to the chat as a file that Documents (or any agent) can read by
-`file_ref`. It is the Browser agent's cheap, quotable fast path: when a
-page needs a real browser, it says so (`needs_browser`) and its
-instructions hand the page to the Browser agent's `browse_run`.
+handed over as a file, shared with the space, that Documents (or any agent) can read by
+its id, `file_ref`. It is the Browser agent's cheap, quotable fast path: when a
+page needs a real browser, it says so (`needs_browser`) and its description says to hand the page to the Browser agent's `browse_run`.
 
 No credential, no records. Every call fetches afresh.
+
+## Try
+
+- **Read a page**: "Read https://www.example.com/pricing and tell me what the plans include, quoting the page."
+- **Find it on the page**: "Does https://www.example.com/terms say anything about refunds or cancellation? Quote where."
+- **Keep a copy**: "Save the PDF at https://www.example.com/report.pdf so I can compare it with my own document."
 
 ## Functions
 
@@ -21,7 +26,7 @@ No credential, no records. Every call fetches afresh.
 |---|---|---|
 | `pages_read` | 0 | Final URL after redirects, title, content type, charset, and the readable text in numbered parts — sections of a web page (split at headings, a long section split further), pages of a PDF, parts of plain text — from `from`, up to `max_chars`, with `total_parts`, `total_chars` and `next`. Links (first 25, with the total). PDF pages with no text layer are listed. `needs_browser` and `browser_reason` when a plain fetch cannot see the page |
 | `pages_find` | 0 | One phrase or up to ten, matched regardless of case and line breaks. Each match with its part number, heading and a short quote; `absent` lists the phrases not found. A long PDF is searched 400 pages a call from `from`; `searched` and `next` say which pages were looked at |
-| `pages_save` | 0 | A PDF as its original bytes; a web page as Markdown of its readable text, other text as `.txt`, each headed with `Source:` and `Fetched:`. At most 8 MiB less 64 KiB, a chat file's most |
+| `pages_save` | 0 | A PDF as its original bytes; a web page as Markdown of its readable text, other text as `.txt`, each headed with `Source:` and `Fetched:`. At most 8 MiB less 64 KiB, the most a file may be |
 
 ## How a page is read
 
@@ -71,7 +76,7 @@ test):
   link; a larger web page is read in its first part (`body_truncated`);
 - times out after 10 s to connect, 20 s between reads and 45 s in all;
 - runs in a thread, off the agent's loop, so one slow site never holds
-  up the chat's other calls;
+  up the run's other calls;
 - ignores proxy settings in the environment, except the sandbox's way
   out (`HTTPS_PROXY`), which it asks for a tunnel by name;
 - sends `User-Agent: DecentAI-WebReader/1.1 (…)`.

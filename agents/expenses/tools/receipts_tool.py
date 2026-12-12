@@ -32,7 +32,7 @@ class ReceiptsTool(ToolBase):
             return {"error": f"The claim is {claim.get('status')}; receipts go into a draft."}, "error"
         stated = str(call.inputs.get("currency") or "").strip().upper()
         try:
-            loaded = await load(call, "receipt_file", str(call.inputs["file_ref"]))
+            loaded = await load(call, str(call.inputs["file_ref"]))
         except TooLarge as exc:
             return {"error": str(exc), "kind": "too_large"}, "error"
         except Exception as exc:

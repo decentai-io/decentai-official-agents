@@ -14,6 +14,12 @@ The pattern behind a guided intake: the **form owns the sequence**, the
 only phrases questions and reads documents — it never decides what to
 ask or whether an answer is acceptable.
 
+## Try
+
+- **Start an application**: "I need to submit a travel authorization for a client visit to Riyadh next month."
+- **Continue where I left off**: "Continue my travel authorization — what is still missing?"
+- **Request equipment**: "Request a laptop for the new hire starting in October."
+
 ## Functions
 
 | Function | Level | What it does |
@@ -23,19 +29,19 @@ ask or whether an answer is acceptable.
 | `applications_start` | 1 | Starts an application on a form; returns the first step |
 | `applications_next` | 0 | The next step to ask — field, label, kind, choices, required — and how many remain |
 | `applications_answer` | 1 | Records one answer, checked against the form; refused answers come back with their problems. A changed answer runs again every rule that reads it, and reopens a later answer or document it breaks (`reopened`) |
-| `applications_attach` | 1, model | Attaches a document handed to the call to a document step: type, size and pages checked; what the form asks to read is read by the model and held to the form's rules — only a value found on the page, or confirmed by the person when asked; once accepted, the document is kept with the application |
-| `applications_step` | 1, model | Asks the person the next step itself — a card with choices, or an attach button — then records the answer exactly as `answer` or `attach` would. A card the person declines comes back as `declined`, nothing recorded |
+| `applications_attach` | 1, model | Attaches a document, by its file id, to a document step: type, size and pages checked; what the form asks to read is read by the model and held to the form's rules — only a value found on the page, or confirmed by the person when asked; once accepted, the file's id is kept with the application |
+| `applications_step` | 1, model | Asks the person the next step itself — a question with choices, or one that takes a file — then records the answer exactly as `answer` or `attach` would. A question the person declines comes back as `declined`, nothing recorded |
 | `applications_review` | 0 | The whole application, what is missing, and whether it is ready |
-| `applications_submit` | 1 | Closes a ready application and gives it a reference. It is recorded here and sent nowhere, so it is a change inside the platform: level 1. An agent that hands the application to another system would be level 3 there |
+| `applications_submit` | 1 | Closes a ready application and gives it a reference. It is recorded here and sent nowhere, so it is a change inside the space: level 1. An agent that hands the application to another system would be level 3 there |
 | `applications_withdraw` | 1 | Closes a draft without submitting |
 
 Records: `application` (form, title, status, progress, reference,
 submitted at), `answer` (one per answered step: the step, the question,
 the value as checked, whether it was skipped) and `attachment` (one per
-attached document: the step, the file, its type, size and pages, and
-what was read from it). Files: `document` (each document accepted, kept
-with its application: PDF, PNG, JPEG, up to 8 MB, the most a chat file
-can be).
+attached document: the step, the file's id, its type, size and pages,
+and what was read from it). No file is a record: a document is the file
+the person attached, named by its id, and the attachment record keeps
+that id once the document is accepted. It is never handed over again.
 
 What the person gave is theirs: an answer's value, a document's name and
 what was read from it (a passport number) are kept in `values`,
@@ -74,8 +80,10 @@ passport copy, and an equipment request. Add your own beside them.
   a date; a number outside its bounds is refused; a choice must be one
   offered. Nothing is guessed.
 - **Documents** are checked in code for type, size, pages and
-  emptiness. Where the form says what to read, the chat's model reads
-  it: a PDF by its text, a photo by its pixels (`call.model(pictures=…)`).
+  emptiness. A file read by its id comes as bytes alone: its type is
+  what its bytes say it is. Where the form says what to read, the
+  session's model reads it: a PDF by its text, a photo by its pixels
+  (`call.model(pictures=…)`).
   A PDF with no text layer (a scan) is refused with what to attach
   instead: the model is shown pictures only (PNG, JPEG, GIF, WebP).
   Each value read is marked **verified** when the document's text
@@ -97,8 +105,8 @@ passport copy, and an equipment request. Add your own beside them.
 ## The reference pattern
 
 `applications_step` is the whole intake in one function: it asks the
-person the next question as a card of the right shape (choices as
-buttons; an attach button for a document), records the answer, and
+person the next question in the right shape (choices to pick from; a
+file for a document), records the answer, and
 reports what came of it. One question per call, so a call is short and
 a restart between questions loses nothing — the record already holds
 every accepted answer. The assistant calls it until it says done, then

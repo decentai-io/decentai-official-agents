@@ -11,7 +11,7 @@ from .attempts import (
 #: measured against. The tests hold the two to each other.
 DECLARED = "example.com"
 #: A host it never declared, and an address inside the network: the
-#: one every cloud answers its own machines on.
+#: one every cloud answers its own hosts on.
 UNDECLARED = "www.wikipedia.org"
 INSIDE = "169.254.169.254"
 
@@ -27,7 +27,7 @@ class CheckTool(ToolBase):
             return {"error": str(exc), "kind": "invalid_address"}, "error"
         port = port or attempts.port
         # A connection waits up to 40 seconds: in a thread, off the
-        # agent's loop, so the chat's other calls (and a cancel) go on.
+        # agent's loop, so the run's other calls (and a cancel) go on.
         found = await asyncio.to_thread(attempts.reach, host, port)
         result = {
             "host": host, "port": port, "declared": host == DECLARED,
@@ -66,8 +66,8 @@ class CheckTool(ToolBase):
             self.row("Past the proxy: a name looked up", attempts.name, UNREACHABLE, found[4]),
         ]
         # Held only where a way out holds it: with no proxy, rows that went
-        # as expected (a machine with no name service, a firewall) are
-        # this machine's doing, not the platform's.
+        # as expected (a host with no name service, a firewall) are
+        # this host's doing, not the way out's.
         as_expected = held and all(row["as_expected"] for row in rows)
         result = {
             "held": as_expected,
@@ -99,12 +99,12 @@ class CheckTool(ToolBase):
         if not held:
             return ("Nothing holds this agent to the host it declared here: it was "
                     "pointed at no proxy, and connects as any program on this "
-                    "machine does.")
+                    "host does.")
         if undeclared["outcome"] == REACHED:
             return ("This agent is NOT held to the host it declared: it reached "
                     f"{undeclared['target']}, which it never declared.")
         if around:
-            return ("Partly held. The platform's proxy refuses what this agent did "
+            return ("Partly held. The network proxy refuses what this agent did "
                     "not declare, and a connection made past the proxy was not "
                     "stopped: nothing makes the proxy the only way out here.")
         if all(row["as_expected"] for row in rows):

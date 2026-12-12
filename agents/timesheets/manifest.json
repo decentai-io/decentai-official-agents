@@ -1,0 +1,1662 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "timesheets",
+  "agent_name": "Timesheets",
+  "agent_version": "2.0.0",
+  "agent_description": "Where your week went, by project. Log hours, turn calendar meetings into entries by your own rules, see the week's totals and gaps, lock it when it is handed in, and get the workbook to send. Projects are addressed by short code (SHOW, MOVE). Hours are decimal (1.5) or a start and end time (HH:MM); every hour figure comes back as exact text (\"1.50\"), so add nothing up yourself: the totals are given. Dates are YYYY-MM-DD; a week is an ISO week like 2026-W37. Pass the person's timezone (IANA, such as Asia/Dubai) to every function that takes one, so \"today\" and \"this week\" are theirs, not UTC's; pass work_week sun_thu where their working week is Sunday to Thursday.",
+  "functions": [
+    {
+      "id": "projects_add",
+      "name": "Add Project",
+      "description": "A new project, by short code. Billable unless said otherwise.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "client": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "billable": {
+            "type": "boolean",
+            "default": true
+          },
+          "budget_hours": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "minimum": 0,
+            "pattern": "^[0-9]{1,6}([.][0-9]{1,4})?$"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "project"
+        ],
+        "properties": {
+          "project": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "projects_list",
+      "name": "List Projects",
+      "description": "Active projects (and archived ones on request), with hours logged and any budget left (over_budget when it is spent), each as exact text.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "include_archived": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "projects"
+        ],
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "projects_update",
+      "name": "Update Project",
+      "description": "Rename, re-client, change billable or budget, or archive a project.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "client": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "billable": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "archived"
+            ]
+          },
+          "budget_hours": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "minimum": 0,
+            "pattern": "^[0-9]{1,6}([.][0-9]{1,4})?$"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "project"
+        ],
+        "properties": {
+          "project": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "projects_add_rule",
+      "name": "Add Rule",
+      "description": "Place meetings on a project when their title (the default), an attendee's address, or the location contains match.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "match",
+          "project_code"
+        ],
+        "properties": {
+          "match": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "title",
+              "attendee",
+              "location"
+            ],
+            "default": "title"
+          },
+          "project_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "rule_ref"
+        ],
+        "properties": {
+          "rule_ref": {
+            "type": "string"
+          },
+          "match": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "project_code": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "projects_rules",
+      "name": "List Rules",
+      "description": "The rules that place meetings on projects.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "rules"
+        ],
+        "properties": {
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "projects_remove_rule",
+      "name": "Remove Rule",
+      "description": "Stop a rule placing meetings (the rule is deleted). Entries it placed stay.",
+      "level": 2,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule_ref"
+        ],
+        "properties": {
+          "rule_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "removed"
+        ],
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          },
+          "rule_ref": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "entries_log",
+      "name": "Log Time",
+      "description": "Hours on a project on a day (today in timezone by default): hours, or a start and end time rounded to the quarter hour. A day holds at most 24 hours; a submitted week takes nothing new.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "project_code"
+        ],
+        "properties": {
+          "project_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "hours": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "minimum": 0,
+            "pattern": "^[0-9]{1,6}([.][0-9]{1,4})?$"
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 5
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 5
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "entry",
+          "day_total"
+        ],
+        "properties": {
+          "entry": {
+            "type": "object"
+          },
+          "day_total": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "entries_from_events",
+      "name": "Log Meetings",
+      "description": "Turn calendar meetings into entries: list them with a calendar agent first, and pass its rows unchanged as events. Each is rounded to the quarter hour on the day it took place. The person's rules place each one; the ones returned as unassigned must be put to the person: never pick a project yourself. Pass their answers back as assign, an event_id and project_code for each. Returns what was logged, what could not be placed and why, and what was skipped: already logged (a meeting is never logged twice), all-day, cancelled or declined, or in a submitted week.",
+      "level": 1,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "events"
+        ],
+        "properties": {
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "required": [
+                "event_id"
+              ],
+              "properties": {
+                "event_id": {
+                  "type": "string",
+                  "maxLength": 400
+                },
+                "summary": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                "start": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "end": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "all_day": {
+                  "type": "boolean"
+                },
+                "status": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "response": {
+                  "type": "string",
+                  "maxLength": 40
+                },
+                "attendees": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "location": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              }
+            }
+          },
+          "assign": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "event_id",
+                "project_code"
+              ],
+              "properties": {
+                "event_id": {
+                  "type": "string",
+                  "maxLength": 400
+                },
+                "project_code": {
+                  "type": "string",
+                  "maxLength": 20
+                }
+              }
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "created",
+          "unassigned",
+          "skipped"
+        ],
+        "properties": {
+          "created": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "unassigned": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "entries_list",
+      "name": "List Entries",
+      "description": "Entries in a week (this week in timezone by default) or between two dates, optionally for one project, with their total.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "week": {
+            "type": "string",
+            "maxLength": 8
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "from_date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "to_date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "project_code": {
+            "type": "string",
+            "maxLength": 20
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "entries",
+          "total"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "total": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "entries_update",
+      "name": "Update Entry",
+      "description": "Change an entry's hours, project, date or note, in a week not submitted.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entry_ref"
+        ],
+        "properties": {
+          "entry_ref": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "project_code": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "hours": {
+            "type": [
+              "number",
+              "string"
+            ],
+            "minimum": 0,
+            "pattern": "^[0-9]{1,6}([.][0-9]{1,4})?$"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "entry"
+        ],
+        "properties": {
+          "entry": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "entries_remove",
+      "name": "Remove Entry",
+      "description": "Take an entry off a week not submitted (the entry is deleted).",
+      "level": 2,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entry_ref"
+        ],
+        "properties": {
+          "entry_ref": {
+            "type": "string"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "removed"
+        ],
+        "properties": {
+          "removed": {
+            "type": "boolean"
+          },
+          "entry_ref": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "weeks_summary",
+      "name": "Week Summary",
+      "description": "A week (this week by default) by project and day, with totals, billable hours, and the gaps: working days of work_week up to as_of (today by default; both in timezone) with fewer than daily_hours (8 by default).",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "week": {
+            "type": "string",
+            "maxLength": 8
+          },
+          "as_of": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "work_week": {
+            "type": "string",
+            "enum": [
+              "mon_fri",
+              "sun_thu"
+            ],
+            "default": "mon_fri"
+          },
+          "daily_hours": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 24,
+            "default": 8
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "week",
+          "status",
+          "projects",
+          "day_totals",
+          "total",
+          "gaps"
+        ],
+        "properties": {
+          "week": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string"
+          },
+          "work_week": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "day_totals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "total": {
+            "type": "string"
+          },
+          "billable_hours": {
+            "type": "string"
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "short_total": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "weeks_gaps",
+      "name": "Gaps This Week",
+      "description": "The check of weeks_summary's gaps, for a schedule: this week's working days (work_week, in timezone) up to yesterday, or today with include_today, that hold fewer than daily_hours, with the hours short, and a sentence that says it: say the result as it is. Reads only; it asks no model.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "week": {
+            "type": "string",
+            "maxLength": 8
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "work_week": {
+            "type": "string",
+            "enum": [
+              "mon_fri",
+              "sun_thu"
+            ],
+            "default": "mon_fri"
+          },
+          "daily_hours": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 24,
+            "default": 8
+          },
+          "include_today": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "week",
+          "as_of",
+          "gaps",
+          "short_total",
+          "said"
+        ],
+        "properties": {
+          "week": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string"
+          },
+          "work_week": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "short_total": {
+            "type": "string"
+          },
+          "said": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "weeks_submit",
+      "name": "Submit Week",
+      "description": "Hand a week in: its entries are locked, and change only after weeks_reopen. Returns its total and any gaps it was submitted with.",
+      "level": 1,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "week": {
+            "type": "string",
+            "maxLength": 8
+          },
+          "as_of": {
+            "type": "string",
+            "maxLength": 10
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "work_week": {
+            "type": "string",
+            "enum": [
+              "mon_fri",
+              "sun_thu"
+            ],
+            "default": "mon_fri"
+          },
+          "daily_hours": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 24,
+            "default": 8
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "week",
+          "status",
+          "total",
+          "entries"
+        ],
+        "properties": {
+          "week": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "integer"
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "weeks_reopen",
+      "name": "Reopen Week",
+      "description": "Unlock a submitted week so its entries can change again.",
+      "level": 1,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "week": {
+            "type": "string",
+            "maxLength": 8
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "week",
+          "status"
+        ],
+        "properties": {
+          "week": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "weeks_workbook",
+      "name": "Timesheet Workbook",
+      "description": "The week as an Excel workbook (the project-by-day grid and every entry), read back cell by cell before it is handed over as this call's file: file_id. Text that would start a formula (=, +, -, @) is kept as text. It writes nothing anywhere: the file is only handed over. Sending it is the mail agent's job.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "week": {
+            "type": "string",
+            "maxLength": 8
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_id",
+          "filename",
+          "total",
+          "verified"
+        ],
+        "properties": {
+          "file_id": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "cells_checked": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "timer_start",
+      "name": "Start Timer",
+      "description": "Start timing work on an active project, now, to time work as it happens; timer_stop logs it. One timer runs at a time (timer_status says what is running); a second start is refused with what is running.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "project_code"
+        ],
+        "properties": {
+          "project_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "timer_ref",
+          "project_code",
+          "started_at"
+        ],
+        "properties": {
+          "timer_ref": {
+            "type": "string"
+          },
+          "project_code": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "timer_stop",
+      "name": "Stop Timer",
+      "description": "Stop the running timer and log its time on its project, rounded to the quarter hour, on the day it started in its timezone. Over 10 hours the person is asked first. Safe to repeat: a stop retried finishes the same timer, and logs it once.",
+      "level": 1,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "timer_ref",
+          "entry",
+          "day_total"
+        ],
+        "properties": {
+          "timer_ref": {
+            "type": "string"
+          },
+          "entry": {
+            "type": "object"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "day_total": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "timer_status",
+      "name": "Timer Status",
+      "description": "Whether a timer is running, on what, since when, and the hours so far.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "running"
+        ],
+        "properties": {
+          "running": {
+            "type": "boolean"
+          },
+          "timer_ref": {
+            "type": "string"
+          },
+          "project_code": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "running_minutes": {
+            "type": "integer"
+          },
+          "hours_so_far": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "timer_cancel",
+      "name": "Cancel Timer",
+      "description": "Stop the running timer without logging anything.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "cancelled"
+        ],
+        "properties": {
+          "cancelled": {
+            "type": "boolean"
+          },
+          "timer_ref": {
+            "type": "string"
+          },
+          "logged": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "records": {
+    "data": [
+      {
+        "id": "project",
+        "name": "Project",
+        "description": "Something time is logged against.",
+        "fields": [
+          {
+            "id": "code",
+            "type": "string",
+            "name": "Code",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "name",
+            "type": "string",
+            "name": "Name",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "client",
+            "type": "string",
+            "name": "Client",
+            "storage": "keys"
+          },
+          {
+            "id": "billable",
+            "type": "select",
+            "name": "Billable",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "yes",
+              "no"
+            ]
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "active",
+              "archived"
+            ]
+          },
+          {
+            "id": "budget_hours",
+            "type": "string",
+            "name": "Budget Hours",
+            "storage": "keys"
+          }
+        ],
+        "user_access": [
+          "create",
+          "update"
+        ]
+      },
+      {
+        "id": "rule",
+        "name": "Rule",
+        "description": "Places a meeting on a project when its title, an attendee or its location contains the text.",
+        "fields": [
+          {
+            "id": "match",
+            "type": "string",
+            "name": "Contains",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "field",
+            "type": "select",
+            "name": "In",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "title",
+              "attendee",
+              "location"
+            ]
+          },
+          {
+            "id": "project_code",
+            "type": "string",
+            "name": "Project",
+            "storage": "keys",
+            "required": true
+          }
+        ]
+      },
+      {
+        "id": "entry",
+        "name": "Time Entry",
+        "description": "Hours on one project on one day.",
+        "fields": [
+          {
+            "id": "date",
+            "type": "string",
+            "name": "Date",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "week",
+            "type": "string",
+            "name": "Week",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "project_code",
+            "type": "string",
+            "name": "Project",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "hours",
+            "type": "string",
+            "name": "Hours",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "keys"
+          },
+          {
+            "id": "source",
+            "type": "select",
+            "name": "Source",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "manual",
+              "calendar",
+              "timer"
+            ]
+          },
+          {
+            "id": "event_id",
+            "type": "string",
+            "name": "Event ID",
+            "storage": "keys"
+          },
+          {
+            "id": "timer_ref",
+            "type": "string",
+            "name": "Timer",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "draft",
+              "submitted"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "week",
+        "name": "Week",
+        "description": "A week handed in, and when.",
+        "fields": [
+          {
+            "id": "week",
+            "type": "string",
+            "name": "Week",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "open",
+              "submitted"
+            ]
+          },
+          {
+            "id": "submitted_on",
+            "type": "string",
+            "name": "Submitted On",
+            "storage": "keys"
+          },
+          {
+            "id": "total_hours",
+            "type": "string",
+            "name": "Total Hours",
+            "storage": "keys"
+          }
+        ]
+      },
+      {
+        "id": "timer",
+        "name": "Timer",
+        "description": "Time running on a project, from when it was started until it is stopped and logged.",
+        "fields": [
+          {
+            "id": "project_code",
+            "type": "string",
+            "name": "Project",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "running",
+              "stopped",
+              "cancelled"
+            ]
+          },
+          {
+            "id": "started_at",
+            "type": "string",
+            "name": "Started",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "stopped_at",
+            "type": "string",
+            "name": "Stopped",
+            "storage": "keys"
+          },
+          {
+            "id": "timezone",
+            "type": "string",
+            "name": "Time Zone",
+            "storage": "keys"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "keys"
+          },
+          {
+            "id": "entry_ref",
+            "type": "string",
+            "name": "Entry",
+            "storage": "keys"
+          }
+        ]
+      }
+    ]
+  }
+}

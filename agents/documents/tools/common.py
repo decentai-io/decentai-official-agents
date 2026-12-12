@@ -32,17 +32,17 @@ class Refused(Exception):
 
 
 def check_size(path: Path) -> int:
-    """A file handed in is read only when it fits a chat file; a larger one is refused before it is read."""
+    """A file is read only when it fits what this agent reads at once; a larger one is refused before it is read."""
     size = path.stat().st_size
     if size > FILE_MOST:
-        raise Refused(f"{path.name} is {human_size(size)}; a file here is at most {human_size(FILE_MOST)}. Split it "
-                      f"(or share a link to it) and hand over the part that matters.", "too_large")
+        raise Refused(f"{path.name} is {human_size(size)}; this agent reads a file of at most {human_size(FILE_MOST)}. "
+                      f"Split it (or share a link to it) and hand over the part that matters.", "too_large")
     return size
 
 
 def check_made(name: str, raw: bytes) -> None:
     if len(raw) > FILE_MOST:
-        raise Refused(f"{name} came to {human_size(len(raw))}, more than a chat file may be "
+        raise Refused(f"{name} came to {human_size(len(raw))}, more than this agent hands over at once "
                       f"({human_size(FILE_MOST)}). Produce it in parts.", "too_large")
 
 

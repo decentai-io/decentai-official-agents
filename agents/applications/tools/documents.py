@@ -14,7 +14,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 TEXT_SHOWN = 12000
-FILE_MOST = 8 * 1024 * 1024 - 64 * 1024
 MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
           "november", "december")
 IMAGE_TYPES = ("image/png", "image/jpeg")
@@ -37,8 +36,9 @@ class Inspected:
 
 def inspect(path: Path, step: Dict[str, Any]) -> Tuple[Optional[Inspected], List[str]]:
     """The file as this step may take it, or the problems. Its name says
-    what it is, or nothing. A PDF's text is extracted here; an image
-    carries none."""
+    what it is, or nothing: a file read by its id is named by what its
+    bytes say it is. A PDF's text is extracted here; an image carries
+    none."""
     filename = path.name
     mime = mimetypes.guess_type(filename)[0] or ""
     raw = path.read_bytes()
@@ -48,8 +48,8 @@ def inspect(path: Path, step: Dict[str, Any]) -> Tuple[Optional[Inspected], List
     if mime not in accept:
         problems.append(f"{filename} is {mime or 'of no known type'}; this step takes "
                         + ", ".join(accept) + ".")
-    # A chat file is at most 8 MiB less 64 KiB: no step takes more.
-    limit = min(float(step.get("max_mb") or 8), FILE_MOST / (1024 * 1024))
+    # The step says the most it takes: 8 MB unless it says another.
+    limit = float(step.get("max_mb") or 8)
     if size > limit * 1024 * 1024:
         problems.append(f"{filename} is {size:,} bytes; this step takes at most "
                         f"{limit:.2f} MB.")

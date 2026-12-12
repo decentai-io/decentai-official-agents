@@ -1,0 +1,4087 @@
+{
+  "schema": "decentai-v1",
+  "sandbox_bases": [
+    "python-3.14"
+  ],
+  "start_command": [
+    "python3",
+    "-I",
+    "/app/start.py"
+  ],
+  "agent_id": "google_drive",
+  "agent_name": "Google Drive",
+  "agent_version": "3.0.0",
+  "agent_description": "One agent for a person's Google Drive and the Docs, Sheets and Forms in it, across My Drive, shared drives and what was shared with them: find files and hand them over, file and share them on the person's go-ahead, read and edit documents, work in live spreadsheets, count form responses, and be told what changed. Start with files_search, files_list for a folder, or files_shared_with_me: every id comes from one of these, never invent one. Several accounts may be connected: pass account (the address) when more than one is, and keep using it. Uploads, folders, moves, copies, trash and restore change the person's drive; comments, invites and links are seen by others: ask before each. People are email addresses: ask for one rather than guess.",
+  "network_hosts": [
+    "www.googleapis.com",
+    "docs.googleapis.com",
+    "sheets.googleapis.com",
+    "forms.googleapis.com",
+    "*.googleusercontent.com"
+  ],
+  "functions": [
+    {
+      "id": "account_status",
+      "name": "Google Account Status",
+      "description": "Which Google accounts are connected, and for the one named (or the only one): its address, whether it belongs to an organization (its hosted domain) or is personal, and how full its drive is. With none connected, a member connects one in the space's secrets.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "connected"
+        ],
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "account": {
+            "type": "string"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "personal": {
+            "type": "boolean"
+          },
+          "organization": {
+            "type": "string"
+          },
+          "used_bytes": {
+            "type": "integer"
+          },
+          "total_bytes": {
+            "type": "integer"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_search",
+      "name": "Search Drive",
+      "description": "Files and folders across My Drive and every shared drive whose name or content matches query (or, with no query, the most recently changed), optionally one kind only (document, spreadsheet, form, folder or pdf). Use page_token to continue. Every id used elsewhere comes from here, files_list or files_shared_with_me.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "folder",
+              "document",
+              "spreadsheet",
+              "presentation",
+              "form",
+              "pdf"
+            ]
+          },
+          "modified_after": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "RFC 3339, such as 2026-11-01T00:00:00Z"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "incomplete": {
+            "type": "boolean"
+          },
+          "folder": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_list",
+      "name": "List Folder",
+      "description": "What is in a folder, folders first, by folder_id (any drive, a shared drive's id too) or folder_path from the top of My Drive (\"/Contracts/2026\"); the top of My Drive by default. Use page_token to continue.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "folder_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "folder_path": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "incomplete": {
+            "type": "boolean"
+          },
+          "folder": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_shared_with_me",
+      "name": "Shared With Me",
+      "description": "Files other people shared with the account, newest share first, with who shared each. Use page_token to continue.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "incomplete": {
+            "type": "boolean"
+          },
+          "folder": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_drives",
+      "name": "Shared Drives",
+      "description": "The shared drives the account is a member of, with their ids (usable as folder_id).",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "drives"
+        ],
+        "properties": {
+          "drives": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_get",
+      "name": "Get File",
+      "description": "One file or folder's details, by item_id.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "item"
+        ],
+        "properties": {
+          "item": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_versions",
+      "name": "File Versions",
+      "description": "A file's earlier versions (Drive revisions), newest first, with when and by whom.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 20
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "versions"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_download",
+      "name": "Hand Over a File",
+      "description": "A copy of a file handed over as a file, shared with the space, for the person or another agent to read: file_ref is its id. A Google Doc comes as docx (or pdf, txt), a Sheet as xlsx (or pdf, or one tab as csv with tab), Slides as pptx (or pdf, txt); other files as they are. A file larger than a file may be (8 MiB less 64 KiB) is refused before download, with its link.",
+      "level": 0,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "pdf",
+              "docx",
+              "xlsx",
+              "pptx",
+              "txt",
+              "csv"
+            ]
+          },
+          "tab": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "file_ref",
+          "filename",
+          "size"
+        ],
+        "properties": {
+          "file_ref": {
+            "type": "string",
+            "description": "The id of the file handed over."
+          },
+          "filename": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "tab": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_upload",
+      "name": "Upload a File",
+      "description": "Put a file (one a member attached, or one another agent handed over: file_ref is its id) into a Drive folder, under name; a file given without name goes under its id and its kind, so pass the name it should have. A name already in the folder gets a number (\"notice 1.pdf\") unless on_conflict is replace (a new version of that file) or fail. convert makes a Word, Excel, PowerPoint or CSV file a Google file. On the person's go-ahead.",
+      "level": 2,
+      "timeout_seconds": 400,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_ref"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "file_ref": {
+            "type": "string",
+            "description": "A file's id."
+          },
+          "folder_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "folder_path": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "on_conflict": {
+            "type": "string",
+            "enum": [
+              "rename",
+              "replace",
+              "fail"
+            ],
+            "default": "rename"
+          },
+          "convert": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "item"
+        ],
+        "properties": {
+          "item": {
+            "type": "object"
+          },
+          "replaced": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_create_folder",
+      "name": "Create a Folder",
+      "description": "A new folder under folder_id or folder_path (the top of My Drive by default). On the person's go-ahead.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "folder_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "folder_path": {
+            "type": "string",
+            "maxLength": 400
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "item"
+        ],
+        "properties": {
+          "item": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_move",
+      "name": "Move or Rename",
+      "description": "Rename an item (new_name), move it to another folder (to_folder_id or to_folder_path), or both. On the person's go-ahead.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "new_name": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "to_folder_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "to_folder_path": {
+            "type": "string",
+            "maxLength": 400
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "item"
+        ],
+        "properties": {
+          "item": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_copy",
+      "name": "Copy a File",
+      "description": "A copy of a file, in the same folder or another, named new_name or \"Copy of …\". On the person's go-ahead.",
+      "level": 2,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "new_name": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "to_folder_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "to_folder_path": {
+            "type": "string",
+            "maxLength": 400
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "item"
+        ],
+        "properties": {
+          "item": {
+            "type": "object"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_trash",
+      "name": "Move to Trash",
+      "description": "An item to the Drive trash, from which files_restore brings it back (Drive empties it after 30 days). On the person's go-ahead.",
+      "level": 2,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "item",
+          "trashed"
+        ],
+        "properties": {
+          "item": {
+            "type": "object"
+          },
+          "trashed": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "files_restore",
+      "name": "Restore From Trash",
+      "description": "An item taken back out of the Drive trash. On the person's go-ahead.",
+      "level": 2,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "item",
+          "trashed"
+        ],
+        "properties": {
+          "item": {
+            "type": "object"
+          },
+          "trashed": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sharing_permissions",
+      "name": "Who Has Access",
+      "description": "Everyone who can open an item, with each permission's id: the owner, people and groups invited, the organization or anyone with the link, and access inherited from a shared drive.",
+      "level": 0,
+      "timeout_seconds": 45,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "permissions"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sharing_invite",
+      "name": "Share With People",
+      "description": "Give people read, comment or write access to an item. People are email addresses: ask for one rather than guess. Google emails them unless notify is false. On the person's go-ahead.",
+      "level": 3,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id",
+          "recipients"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "recipients": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 320
+            }
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "read",
+              "comment",
+              "write"
+            ],
+            "default": "read"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "notify": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "share_ref",
+          "invited",
+          "role"
+        ],
+        "properties": {
+          "share_ref": {
+            "type": "string"
+          },
+          "invited": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "role": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sharing_link",
+      "name": "Share by Link",
+      "description": "Open an item to everyone in the account's organization (the default) or, only when the person asks for it, anyone with the link; read, comment or write. A personal account has no organization and is told so: then ask the person. On the person's go-ahead.",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "read",
+              "comment",
+              "write"
+            ],
+            "default": "read"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "organization",
+              "anyone"
+            ],
+            "default": "organization"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "share_ref",
+          "link",
+          "reach"
+        ],
+        "properties": {
+          "share_ref": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "reach": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sharing_revoke",
+      "name": "Stop Sharing",
+      "description": "Remove one permission (from sharing_permissions) from an item. Not the owner's, nor access inherited from a shared drive. On the person's go-ahead.",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "item_id",
+          "permission_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "permission_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "revoked"
+        ],
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          },
+          "who": {
+            "type": "string"
+          },
+          "share_ref": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "changes_watch",
+      "name": "Watch Drive Changes",
+      "description": "Start hearing about files added, changed, trashed or removed, from now: across My Drive and every shared drive, or one shared drive (drive_id), optionally only the files directly in one folder. The account's own changes are left out unless include_mine. Then run changes_new on a schedule; watches_list and watches_close manage the watches.",
+      "level": 1,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "drive_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "folder_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "folder_path": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "include_mine": {
+            "type": "boolean",
+            "default": false
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "integer"
+          },
+          "rows_so_far": {
+            "type": "integer"
+          },
+          "responses_so_far": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "changes_new",
+      "name": "New Drive Changes",
+      "description": "What changed since the last check of each changes watch (or the one named), each file once as it is now. Safe to run on a schedule.",
+      "level": 1,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "watch_ref": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "rows",
+          "checked",
+          "problems",
+          "closed",
+          "more"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "checked": {
+            "type": "integer"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "closed": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "docs_read",
+      "name": "Read a Google Doc",
+      "description": "A document as numbered paragraphs across every tab (tab narrows it), with headers, footers and footnotes, from paragraph from, at most max_paragraphs and max_chars; next_from continues. The numbers are what edits and inserts take.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "document_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "document_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "tab": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "from": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 1
+          },
+          "max_paragraphs": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300,
+            "default": 60
+          },
+          "max_chars": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 60000,
+            "default": 20000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "document_id",
+          "title",
+          "revision_id",
+          "paragraphs",
+          "total_paragraphs"
+        ],
+        "properties": {
+          "document_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "revision_id": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "tabs": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "total_paragraphs": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "integer"
+          },
+          "paragraphs": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next_from": {
+            "type": "integer"
+          },
+          "blank_skipped": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "docs_create",
+      "name": "Create a Google Doc",
+      "description": "A new document titled title, with paragraphs if given, in a folder if given. On the person's go-ahead.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "paragraphs": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "string",
+              "maxLength": 8000
+            }
+          },
+          "folder_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "folder_path": {
+            "type": "string",
+            "maxLength": 400
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "document_id",
+          "link"
+        ],
+        "properties": {
+          "document_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "paragraphs": {
+            "type": "integer"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "docs_insert",
+      "name": "Add Paragraphs to a Doc",
+      "description": "New paragraphs after paragraph after_paragraph (a number from docs_read; 0 for the very top), or at the end of the tab's body when left out. Refused if the document changed since it was read. On the person's go-ahead.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "document_id",
+          "paragraphs"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "document_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "paragraphs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 8000
+            }
+          },
+          "after_paragraph": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "tab": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "NORMAL_TEXT",
+              "TITLE",
+              "SUBTITLE",
+              "HEADING_1",
+              "HEADING_2",
+              "HEADING_3",
+              "HEADING_4"
+            ],
+            "default": "NORMAL_TEXT"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "inserted"
+        ],
+        "properties": {
+          "inserted": {
+            "type": "integer"
+          },
+          "document_id": {
+            "type": "string"
+          },
+          "revision_id": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "edits_propose",
+      "name": "Propose a Doc Edit",
+      "description": "Record a change to one paragraph (its number from docs_read): the text as read, the new text (one paragraph), and the document's revision. Nothing in the document changes: show the person the old and the new text, and only on a yes call edits_apply.",
+      "level": 1,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "document_id",
+          "paragraph",
+          "new_text"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "document_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "paragraph": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "new_text": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "edit_ref",
+          "old_text",
+          "new_text"
+        ],
+        "properties": {
+          "edit_ref": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "paragraph": {
+            "type": "integer"
+          },
+          "tab": {
+            "type": "string"
+          },
+          "part": {
+            "type": "string"
+          },
+          "old_text": {
+            "type": "string"
+          },
+          "new_text": {
+            "type": "string"
+          },
+          "revision_id": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "edits_apply",
+      "name": "Apply a Doc Edit",
+      "description": "Apply a proposed edit, only on the person's yes after they saw the old and new text; refused, and nothing written, if the document changed since it was proposed.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "edit_ref"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "edit_ref": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "applied"
+        ],
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "paragraph": {
+            "type": "integer"
+          },
+          "revision_id": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "edits_discard",
+      "name": "Discard a Doc Edit",
+      "description": "Mark a proposed edit discarded; an applied one cannot be.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "edit_ref"
+        ],
+        "properties": {
+          "edit_ref": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "discarded"
+        ],
+        "properties": {
+          "discarded": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "comments_list",
+      "name": "Read Comments",
+      "description": "A file's open comments (all with include_resolved), with the words they quote, who wrote them, and the latest replies. Use page_token to continue.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "file_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "include_resolved": {
+            "type": "boolean",
+            "default": false
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "comments",
+          "replies"
+        ],
+        "properties": {
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "comments_add",
+      "name": "Add a Comment",
+      "description": "A comment on a file, seen by everyone who can open it; on a Google Doc it may quote words copied exactly from docs_read. On the person's go-ahead.",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_id",
+          "text"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "file_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "comment_id"
+        ],
+        "properties": {
+          "comment_id": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "comments_reply",
+      "name": "Reply to a Comment",
+      "description": "A reply to a comment, seen by everyone who can open the file. On the person's go-ahead.",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_id",
+          "comment_id",
+          "text"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "file_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "comment_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "reply_id"
+        ],
+        "properties": {
+          "reply_id": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "comments_resolve",
+      "name": "Resolve a Comment",
+      "description": "Mark a comment resolved, with an optional closing reply. On the person's go-ahead.",
+      "level": 3,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_id",
+          "comment_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "file_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "comment_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "resolved"
+        ],
+        "properties": {
+          "resolved": {
+            "type": "boolean"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "reply_id": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "comments_watch",
+      "name": "Watch Comments",
+      "description": "Start hearing about new comments and replies on a file, from now. What the account writes itself is never news. Then run comments_new on a schedule.",
+      "level": 1,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "file_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "integer"
+          },
+          "rows_so_far": {
+            "type": "integer"
+          },
+          "responses_so_far": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "comments_new",
+      "name": "New Comments",
+      "description": "Comments and replies others wrote since the last check of each comments watch (or the one named), oldest first. Safe to run on a schedule.",
+      "level": 1,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "watch_ref": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "rows",
+          "checked",
+          "problems",
+          "closed",
+          "more"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "checked": {
+            "type": "integer"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "closed": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sheets_get",
+      "name": "Spreadsheet Tabs",
+      "description": "A spreadsheet's title, link, locale, time zone, and every tab with its grid size. Read it before anything else.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "spreadsheet_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "spreadsheet_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "spreadsheet_id",
+          "tabs"
+        ],
+        "properties": {
+          "spreadsheet_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "link": {
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          },
+          "tab_count": {
+            "type": "integer"
+          },
+          "tabs": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sheets_read",
+      "name": "Read Rows",
+      "description": "A window of a tab: rows from from_row (after the header by default), at most max_rows, optionally only columns (\"B:F\"). header_row names the header row (1 by default, 0 for none) and it is read every time: continue with next_row, never re-reading the header yourself. values is formatted (as shown), raw (numbers as numbers) or formulas.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "spreadsheet_id",
+          "tab"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "spreadsheet_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "tab": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "header_row": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 1
+          },
+          "from_row": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "max_rows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          },
+          "columns": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "values": {
+            "type": "string",
+            "enum": [
+              "formatted",
+              "raw",
+              "formulas"
+            ],
+            "default": "formatted"
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "tab",
+          "header",
+          "rows",
+          "first_row"
+        ],
+        "properties": {
+          "tab": {
+            "type": "string"
+          },
+          "header_row": {
+            "type": "integer"
+          },
+          "header": {
+            "type": "array"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array"
+            }
+          },
+          "first_row": {
+            "type": "integer"
+          },
+          "last_row": {
+            "type": "integer"
+          },
+          "shown_rows": {
+            "type": "integer"
+          },
+          "grid_rows": {
+            "type": "integer"
+          },
+          "next_row": {
+            "type": "integer"
+          },
+          "clipped_cells": {
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sheets_append",
+      "name": "Add Rows",
+      "description": "Rows added after the tab's table; nothing below it is overwritten. Values are stored as given: pass numbers as numbers, text as text (so text starting with = + - @ stays text); formulas true only when the person asks for formulas. On the person's go-ahead.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "spreadsheet_id",
+          "tab",
+          "rows"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "spreadsheet_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "tab": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ],
+                "maxLength": 50000
+              }
+            }
+          },
+          "formulas": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "write_ref",
+          "updated_range"
+        ],
+        "properties": {
+          "write_ref": {
+            "type": "string"
+          },
+          "updated_range": {
+            "type": "string"
+          },
+          "updated_rows": {
+            "type": "integer"
+          },
+          "as": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sheets_update",
+      "name": "Overwrite Cells",
+      "description": "Cells overwritten from start_cell (\"B2\"); what they held is read first, returned and kept. Values as in sheets_append. On the person's go-ahead.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "spreadsheet_id",
+          "tab",
+          "start_cell",
+          "rows"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "spreadsheet_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "tab": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "start_cell": {
+            "type": "string",
+            "maxLength": 12
+          },
+          "rows": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ],
+                "maxLength": 50000
+              }
+            }
+          },
+          "formulas": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "write_ref",
+          "updated_range"
+        ],
+        "properties": {
+          "write_ref": {
+            "type": "string"
+          },
+          "updated_range": {
+            "type": "string"
+          },
+          "updated_cells": {
+            "type": "integer"
+          },
+          "previous": {
+            "type": "array"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sheets_create",
+      "name": "Create a Spreadsheet",
+      "description": "A new spreadsheet titled title, with the tabs named (one by default) and a header row on each if given, in a folder if given. On the person's go-ahead.",
+      "level": 2,
+      "timeout_seconds": 90,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "tabs": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "header": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          },
+          "folder_id": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "folder_path": {
+            "type": "string",
+            "maxLength": 400
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "spreadsheet_id",
+          "link"
+        ],
+        "properties": {
+          "spreadsheet_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "tabs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "link": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sheets_add_tab",
+      "name": "Add a Tab",
+      "description": "A new tab in a spreadsheet, with a header row if given. On the person's go-ahead.",
+      "level": 2,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "spreadsheet_id",
+          "title"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "spreadsheet_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "header": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "tab"
+        ],
+        "properties": {
+          "tab": {
+            "type": "string"
+          },
+          "sheet_id": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sheets_find",
+      "name": "Find a Value",
+      "description": "The cells holding text (contains, or exact), in one tab or every tab, with their addresses. Use it for \"is X in the sheet\", never reading rows to look yourself.",
+      "level": 0,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "spreadsheet_id",
+          "text"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "spreadsheet_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "tab": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "contains",
+              "exact"
+            ],
+            "default": "contains"
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 20
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "matches"
+        ],
+        "properties": {
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "scanned_rows": {
+            "type": "integer"
+          },
+          "cut_short": {
+            "type": "boolean"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "sheets_totals",
+      "name": "Column Totals",
+      "description": "Sum, count, min, max and average of columns (letters or header names), counted here in exact decimals from the cells' numbers, optionally per value of group_by; text cells are counted apart, never guessed as numbers. Use it for every sum, count or average: never add up rows yourself.",
+      "level": 0,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "spreadsheet_id",
+          "tab",
+          "columns"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "spreadsheet_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "tab": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "columns": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "group_by": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "header_row": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 1
+          },
+          "from_row": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "to_row": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "properties": {
+          "tab": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "from_row": {
+            "type": "integer"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "groups_cut": {
+            "type": "boolean"
+          },
+          "cut_short": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "rows_watch",
+      "name": "Watch for New Rows",
+      "description": "Start hearing about rows added to a tab, from now; header_row names the header (1 by default, 0 for none). Then run rows_new on a schedule.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "spreadsheet_id",
+          "tab"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "spreadsheet_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "tab": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "header_row": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 1
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "integer"
+          },
+          "rows_so_far": {
+            "type": "integer"
+          },
+          "responses_so_far": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "rows_new",
+      "name": "New Rows",
+      "description": "Rows added since the last check of each rows watch (or the one named), keyed by column name; a row deleted and another added in between is still seen. An event reset says the tab was sorted or rewritten. Safe to run on a schedule.",
+      "level": 1,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "watch_ref": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "rows",
+          "checked",
+          "problems",
+          "closed",
+          "more"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "checked": {
+            "type": "integer"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "closed": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "forms_get",
+      "name": "Form Questions",
+      "description": "A form's title, description, the link people answer at, its linked spreadsheet, and every question with its kind and options.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "form_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "form_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "form_id",
+          "questions"
+        ],
+        "properties": {
+          "form_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "responder_link": {
+            "type": "string"
+          },
+          "linked_spreadsheet_id": {
+            "type": "string"
+          },
+          "question_count": {
+            "type": "integer"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "responses_list",
+      "name": "Read Responses",
+      "description": "A page of a form's responses keyed by question title, newest first within the page, optionally only those submitted since a time (ISO 8601 with a zone). Pass page_token, with the same since, to continue. To count answers, use responses_tally.",
+      "level": 0,
+      "timeout_seconds": 60,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "form_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "form_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "since": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25
+          },
+          "page_token": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "responses"
+        ],
+        "properties": {
+          "form": {
+            "type": "string"
+          },
+          "responses": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "next_page_token": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "responses_tally",
+      "name": "Count Answers",
+      "description": "Every response counted per question, here, never by the model: how many answered, each option's count, a scale's average. Optionally only since a time. Never count responses yourself.",
+      "level": 0,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "form_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "form_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "since": {
+            "type": "string",
+            "maxLength": 40
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "responses",
+          "questions"
+        ],
+        "properties": {
+          "form": {
+            "type": "string"
+          },
+          "responses": {
+            "type": "integer"
+          },
+          "cut_short": {
+            "type": "boolean"
+          },
+          "since": {
+            "type": "string"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "responses_watch",
+      "name": "Watch for New Responses",
+      "description": "Start hearing about a form's new responses, from now. Then run responses_new on a schedule.",
+      "level": 1,
+      "timeout_seconds": 120,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "form_id"
+        ],
+        "properties": {
+          "account": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "The connected account's address, when several are connected."
+          },
+          "form_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "cursor": {
+            "type": "integer"
+          },
+          "rows_so_far": {
+            "type": "integer"
+          },
+          "responses_so_far": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "responses_new",
+      "name": "New Responses",
+      "description": "Responses submitted since the last check of each responses watch (or the one named), oldest first. Safe to run on a schedule.",
+      "level": 1,
+      "timeout_seconds": 180,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "watch_ref": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "max_results": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "rows",
+          "checked",
+          "problems",
+          "closed",
+          "more"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "checked": {
+            "type": "integer"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "closed": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_list",
+      "name": "List Watches",
+      "description": "The person's watches (changes, comments, rows, responses), active ones unless include_closed.",
+      "level": 0,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "changes",
+              "comments",
+              "rows",
+              "responses"
+            ]
+          },
+          "include_closed": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watches"
+        ],
+        "properties": {
+          "watches": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "watches_close",
+      "name": "Stop a Watch",
+      "description": "Stop a watch for good; a schedule that checks it hears nothing more from it.",
+      "level": 1,
+      "timeout_seconds": 30,
+      "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "watch_ref"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "outputs": {
+        "type": "object",
+        "required": [
+          "watch_ref",
+          "closed"
+        ],
+        "properties": {
+          "watch_ref": {
+            "type": "string"
+          },
+          "closed": {
+            "type": "boolean"
+          },
+          "already": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "description": "The files it handed over, each shared with the space.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "records": {
+    "secrets": [
+      {
+        "id": "google",
+        "name": "Google Account",
+        "description": "A Google account, connected by signing in. Every Google agent asks for the same permissions, so one connected account can be granted to each of them. Its tokens are kept and refreshed for the agent, which is handed a short-lived access token and the address. An account connected before this version needs one reconnect to add the new permissions. api_base_url is for tests only; leave it empty.",
+        "fields": [
+          {
+            "id": "api_base_url",
+            "type": "string",
+            "name": "API Base URL (tests only)",
+            "storage": "keys"
+          }
+        ],
+        "oauth": {
+          "provider": "google",
+          "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
+          "token_url": "https://oauth2.googleapis.com/token",
+          "scopes": [
+            "openid",
+            "https://www.googleapis.com/auth/userinfo.email",
+            "https://www.googleapis.com/auth/gmail.modify",
+            "https://www.googleapis.com/auth/calendar",
+            "https://www.googleapis.com/auth/drive",
+            "https://www.googleapis.com/auth/spreadsheets",
+            "https://www.googleapis.com/auth/documents",
+            "https://www.googleapis.com/auth/forms.body.readonly",
+            "https://www.googleapis.com/auth/forms.responses.readonly",
+            "https://www.googleapis.com/auth/tasks"
+          ],
+          "authorize_params": {
+            "access_type": "offline",
+            "prompt": "consent"
+          },
+          "identity": {
+            "url": "https://openidconnect.googleapis.com/v1/userinfo",
+            "field": "email"
+          }
+        }
+      }
+    ],
+    "data": [
+      {
+        "id": "share",
+        "name": "Share",
+        "description": "Every share this agent granted or revoked, and for whom.",
+        "fields": [
+          {
+            "id": "item_id",
+            "type": "string",
+            "name": "Item ID",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "kind",
+            "type": "select",
+            "name": "Kind",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "invite",
+              "link"
+            ]
+          },
+          {
+            "id": "role",
+            "type": "select",
+            "name": "Role",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "read",
+              "comment",
+              "write"
+            ]
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "granted",
+              "revoked"
+            ]
+          },
+          {
+            "id": "permission_id",
+            "type": "string",
+            "name": "Permission ID",
+            "storage": "keys"
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys"
+          },
+          {
+            "id": "name",
+            "type": "string",
+            "name": "File",
+            "storage": "values"
+          },
+          {
+            "id": "who",
+            "type": "string",
+            "name": "Who",
+            "storage": "values"
+          },
+          {
+            "id": "link",
+            "type": "string",
+            "name": "Link",
+            "storage": "values"
+          }
+        ]
+      },
+      {
+        "id": "edit",
+        "name": "Document edit",
+        "description": "A change to one paragraph of a Google Doc, proposed, then applied, refused or discarded.",
+        "fields": [
+          {
+            "id": "document_id",
+            "type": "string",
+            "name": "Document ID",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "paragraph",
+            "type": "number",
+            "name": "Paragraph",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "tab_id",
+            "type": "string",
+            "name": "Tab ID",
+            "storage": "keys"
+          },
+          {
+            "id": "segment_id",
+            "type": "string",
+            "name": "Segment ID",
+            "storage": "keys"
+          },
+          {
+            "id": "revision_id",
+            "type": "string",
+            "name": "Revision proposed against",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "applied_revision_id",
+            "type": "string",
+            "name": "Revision after applying",
+            "storage": "keys"
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "proposed",
+              "applied",
+              "refused",
+              "discarded",
+              "unknown"
+            ]
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys"
+          },
+          {
+            "id": "title",
+            "type": "string",
+            "name": "Document",
+            "storage": "values"
+          },
+          {
+            "id": "old_text",
+            "type": "string",
+            "name": "Text as read",
+            "storage": "values"
+          },
+          {
+            "id": "new_text",
+            "type": "string",
+            "name": "New text",
+            "storage": "values"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "values"
+          },
+          {
+            "id": "reason",
+            "type": "string",
+            "name": "Why refused",
+            "storage": "values"
+          }
+        ]
+      },
+      {
+        "id": "write",
+        "name": "Sheet write",
+        "description": "Every append and overwrite in a spreadsheet; for an overwrite, what the cells held before.",
+        "fields": [
+          {
+            "id": "spreadsheet_id",
+            "type": "string",
+            "name": "Spreadsheet ID",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "tab",
+            "type": "string",
+            "name": "Tab",
+            "storage": "keys",
+            "required": true
+          },
+          {
+            "id": "kind",
+            "type": "select",
+            "name": "Kind",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "append",
+              "update"
+            ]
+          },
+          {
+            "id": "range",
+            "type": "string",
+            "name": "Range",
+            "storage": "keys"
+          },
+          {
+            "id": "rows",
+            "type": "number",
+            "name": "Rows",
+            "storage": "keys"
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys"
+          },
+          {
+            "id": "spreadsheet",
+            "type": "string",
+            "name": "Spreadsheet",
+            "storage": "values"
+          },
+          {
+            "id": "written",
+            "type": "object",
+            "name": "Written"
+          },
+          {
+            "id": "previous",
+            "type": "object",
+            "name": "Before"
+          }
+        ]
+      },
+      {
+        "id": "watch",
+        "name": "Watch",
+        "description": "Something the person asked to hear about: a drive's changes, a file's comments, a tab's new rows, a form's new responses; and how far it has been read.",
+        "fields": [
+          {
+            "id": "kind",
+            "type": "select",
+            "name": "Kind",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "changes",
+              "comments",
+              "rows",
+              "responses"
+            ]
+          },
+          {
+            "id": "status",
+            "type": "select",
+            "name": "Status",
+            "storage": "keys",
+            "required": true,
+            "options": [
+              "active",
+              "closed"
+            ]
+          },
+          {
+            "id": "account",
+            "type": "string",
+            "name": "Account",
+            "storage": "keys"
+          },
+          {
+            "id": "target_id",
+            "type": "string",
+            "name": "Watched",
+            "storage": "keys"
+          },
+          {
+            "id": "label",
+            "type": "string",
+            "name": "Label",
+            "storage": "keys"
+          },
+          {
+            "id": "folder_id",
+            "type": "string",
+            "name": "Folder ID",
+            "storage": "keys"
+          },
+          {
+            "id": "sheet_id",
+            "type": "number",
+            "name": "Tab ID",
+            "storage": "keys"
+          },
+          {
+            "id": "header_row",
+            "type": "number",
+            "name": "Header row",
+            "storage": "keys"
+          },
+          {
+            "id": "include_mine",
+            "type": "select",
+            "name": "Include own changes",
+            "storage": "keys",
+            "options": [
+              "yes",
+              "no"
+            ]
+          },
+          {
+            "id": "cursor",
+            "type": "string",
+            "name": "Cursor",
+            "storage": "keys"
+          },
+          {
+            "id": "cursor_ids",
+            "type": "string",
+            "name": "Ids at the cursor",
+            "storage": "keys"
+          },
+          {
+            "id": "fingerprint",
+            "type": "string",
+            "name": "Last rows seen",
+            "storage": "keys"
+          },
+          {
+            "id": "note",
+            "type": "string",
+            "name": "Note",
+            "storage": "values"
+          }
+        ]
+      }
+    ]
+  }
+}

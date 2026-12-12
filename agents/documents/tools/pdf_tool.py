@@ -17,7 +17,7 @@ MOST_FILES = 20
 
 
 async def opened(call, ref: str) -> Tuple[str, bytes]:
-    path = await call.file(str(ref), "source")
+    path = await call.file(str(ref))
     check_size(path)
     raw = await asyncio.to_thread(path.read_bytes)
     if raw[:5] != b"%PDF-":
@@ -121,9 +121,12 @@ class PdfTool(ToolBase):
         for filename, data, group in zip(names, made, groups):
             output_ref = await record_output(call, "pdf", filename, "split", call.inputs.get("purpose"), len(group),
                                              name)
-            out.append({"file_ref": call.give(filename, data), "filename": filename, "output_ref": output_ref,
-                        "pages": len(group), "from_pages": f"{group[0]}-{group[-1]}" if len(group) > 1
-                        else str(group[0])})
+            file = call.give(filename, data)
+            out.append({"id": file, "name": filename, "file_ref": file, "filename": filename,
+                        "output_ref": output_ref, "pages": len(group),
+                        "from_pages": f"{group[0]}-{group[-1]}" if len(group) > 1 else str(group[0])})
+        # Each file handed over is named in `files` already, with its id and name: not a second time.
+        call.files.clear()
         return {"files": out, "pages_total": total}, "success"
 
     async def rotate(self, call):

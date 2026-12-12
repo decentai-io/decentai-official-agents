@@ -80,7 +80,7 @@ class WatchesTool(ToolBase):
                 watches = [await call.records.read("watch", wanted)]
             else:
                 watches = await call.records.list("watch", {"status": "active"})
-        except Exception as failed:  # ResourceDenied: the platform's words
+        except Exception as failed:  # ResourceDenied: the runtime's words
             return {"error": f"The watches could not be read: {failed}", "kind": "refused"}, "error"
         named = str(call.inputs.get("account") or "").strip().lower()
         watches = [w for w in watches if str(w["fields"].get("status") or "active") == "active"

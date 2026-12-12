@@ -1,0 +1,26 @@
+{
+  "story": "Sidra Office Supplies — a price list with faults, its catalog, Arabic branch sales, and an order export to check.",
+  "files": [
+    {
+      "ref": "prices",
+      "path": "samples/supplier-price-list.csv"
+    },
+    {
+      "ref": "catalog",
+      "path": "samples/product-catalog.csv"
+    },
+    {
+      "ref": "branch_sales",
+      "path": "samples/branch-sales-ar.csv"
+    },
+    {
+      "ref": "orders",
+      "path": "samples/orders-export.json"
+    },
+    {
+      "ref": "schema",
+      "path": "samples/order-schema.json"
+    }
+  ],
+  "records": []
+}

@@ -1,7 +1,7 @@
-# OneDrive (`onedrive`) 2.0.0
+# OneDrive (`onedrive`) 3.0.0
 
 "Where is the Riverside lease, and who can open it?" — found by name or content, in your drive or among what others
-shared with you, with everyone who has access. Bring a copy into the chat; file a chat file into a folder; share it
+shared with you, with everyone who has access. Fetch a copy as a file; file one you gave into a folder; share it
 with Dana. Read the Harbourline proposal paragraph by paragraph with its comments, and change one paragraph on your
 go-ahead. Read and add to an Excel table; read a form's responses from the workbook it syncs to; and hear each morning
 what changed.
@@ -10,6 +10,15 @@ One agent for a Microsoft account's OneDrive, work or school (Microsoft 365) or 
 Excel and Forms files in it. It replaces Word Online, Excel Online and Microsoft Forms (1.x), whose watches must be
 made again here. It rides the same Microsoft connection as every Microsoft agent; several accounts may be connected,
 and every function takes an optional `account`.
+
+## Try
+
+- **Find and fetch**: "Find the Riverside lease in my OneDrive and give me a copy."
+- **Who can see it**: "Who has access to the Q3 budget workbook?"
+- **File and share**: "Put the file I just attached in Contracts and share it with dana@sidra.example, view only."
+- **Edit a Word document**: "In the Harbourline proposal, change the delivery paragraph to say ten working days, show me, and save it when I say so."
+- **Add a row**: "Add a row to the Orders table: Harbourline, 20 desks, AED 18,400, due 30 November."
+- **Form responses**: "Show me the latest responses to the customer feedback form, and tell me each morning when new ones arrive."
 
 ## Functions
 
@@ -20,8 +29,8 @@ and every function takes an optional `account`.
 | `files_list` | 0 | A folder, by path or id, a page at a time |
 | `files_shared_with_me` | 0 | What others shared; Microsoft's retiring list, filled in by search |
 | `files_get` / `files_versions` | 0 | One item's details; its earlier versions |
-| `files_download` | 0 | A copy into the chat (at most 8 MB; bigger is refused with its link); Office files as PDF |
-| `files_upload` | 2 | A chat file into a folder: one request under 4 MiB, an upload session above; renamed on a clash |
+| `files_download` | 0 | A copy handed over as a file (at most 8 MB; bigger is refused with its link); Office files as PDF |
+| `files_upload` | 2 | A file, by its id, into a folder: one request under 4 MiB, an upload session above; renamed on a clash |
 | `files_create_folder`, `files_move`, `files_move_many`, `files_copy` | 2 | Folders, moves and renames, copies (followed until done) |
 | `files_copy_status` | 0 | A copy's progress |
 | `files_delete` / `files_restore` | 2 | To the recycle bin; back from it (personal accounts) |
@@ -34,7 +43,7 @@ and every function takes an optional `account`.
 | `excel_write`, `excel_add_rows` | 2 | Cells (several blocks in one session) and table rows; each recorded |
 | `forms_find`, `forms_responses` | 0 | A form's responses from the workbook it syncs to |
 | `watches_document`, `watches_rows`, `watches_responses` | 1 | Watch a document, a table, a form |
-| `watches_check` | 1 | Schedulable: what is new in every watch, once |
+| `watches_check` | 1 | Put on a schedule: what is new in every watch, once |
 | `watches_list` / `watches_close` | 0 / 1 | The watches; stop one |
 
 Records: `share` (every grant and revocation), `edit` (Word edits), `write` (workbook writes, with what the cells
@@ -61,7 +70,7 @@ held), `watch`. What people wrote, and who a file was shared with, are kept encr
 
 - Add, answer or resolve Word comments; edit a paragraph holding tracked changes, a picture or an equation.
 - Browse SharePoint site libraries other than files shared with you; list the recycle bin.
-- Bring a file over 8 MB into the chat.
+- Hand over a file over 8 MB.
 
 Tested against a loopback Graph as strict as Microsoft's documented rules; see the first-live-run list in the
 release notes for what only a real account can confirm.

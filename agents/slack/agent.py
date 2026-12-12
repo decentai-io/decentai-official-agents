@@ -1,7 +1,7 @@
-"""The Slack agent (see manifest.yaml).
+"""The Slack agent (see manifest.json).
 
-Reads the conversations a person is in, finds messages and people, says whether anyone answered, and brings a
-shared file into the chat; sends, reacts and messages someone directly as the person only as level-3 actions that
+Reads the conversations a person is in, finds messages and people, says whether anyone answered, and hands a
+shared file over as a file; sends, reacts and messages someone directly as the person only as level-3 actions that
 wait for them, keeping what it sent; and watches mentions and direct messages so a schedule hands on only what
 arrived.
 """

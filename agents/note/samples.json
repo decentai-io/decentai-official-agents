@@ -1,0 +1,52 @@
+{
+  "story": "A small company's meetings notebook, one supplier note, and a handover document to import.",
+  "files": [
+    {
+      "ref": "handover",
+      "path": "samples/handover-notes.csv"
+    }
+  ],
+  "records": [
+    {
+      "ref": "note_1",
+      "kind": "note",
+      "keys": {
+        "title": "Ops meeting, 7 September 2026",
+        "notebook": "meetings",
+        "priority": 2,
+        "content": "Present: Sami (operations), Lina (sales), Omar (purchasing), Priya (finance)\n\nHarbourline office fit-out\n- Lina will send Dana the revised quotation by Thursday 11 September.\n- Omar will chase Northlight Seating about the 15-day delivery and confirm by 11 September.\n- Sami to book the site visit once Dana has Harbourline's answer.\n\nDecisions\n- We move to the new office in November; Dana leads the furniture order on their side.\n- Chairs: keep the 24-month warranty as a preferred requirement, not mandatory.\n\nNext meeting: Monday 14 September, 10:00.\n"
+      },
+      "values": {}
+    },
+    {
+      "ref": "note_2",
+      "kind": "note",
+      "keys": {
+        "title": "Ops meeting, 31 August 2026",
+        "notebook": "meetings",
+        "priority": 3,
+        "content": "Present: Sami, Lina, Omar, Priya\n\n- Harbourline confirmed the showroom visit for 2 September (Lina).\n- Omar opened the purchase request for twenty chairs; three quotations expected this week.\n- Decision: desks can ship before the chairs if Harbourline prefers a split delivery.\n"
+      },
+      "values": {}
+    },
+    {
+      "ref": "note_3",
+      "kind": "note",
+      "keys": {
+        "title": "Northlight chairs — what we know",
+        "notebook": "suppliers",
+        "priority": 1,
+        "content": "Northlight Seating quoted Q-2041 on 2 September: twenty Aria task chairs at 275 USD,\n150 USD shipping, 15 working days, 3-year warranty, flat-packed without assembly.\nThe delivery misses our ten-day requirement; Omar is asking whether they can expedite.\nCedar Office (Q-2042) delivers in 7 days assembled at 260 USD; Pier 9 Supply (Q-2043)\nis cheapest at 240 USD but takes three weeks and gives 12 months' warranty.\n"
+      },
+      "values": {}
+    },
+    {
+      "ref": "settings_4",
+      "kind": "settings",
+      "keys": {
+        "sort_order": "updated"
+      },
+      "values": {}
+    }
+  ]
+}

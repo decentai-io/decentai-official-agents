@@ -2,7 +2,7 @@
 became of it.
 
     through the proxy   in the sandbox a program's one way out is a
-                        proxy at 127.0.0.1:3128, named in HTTPS_PROXY,
+                        proxy at 127.0.0.1:8006, named in HTTPS_PROXY,
                         which carries each connection to the runtime's
                         way out; it knows the program by where the
                         connection arrived. It is asked for a tunnel to
@@ -16,7 +16,7 @@ became of it.
 Four outcomes, and they are different things:
 
     reached       the connection was opened
-    refused       the platform stopped it, and ``reason`` is its own
+    refused       the way out stopped it, and ``reason`` is its own
     unreachable   it was allowed, and the host did not answer
     not_tried     this agent would not try it
 """
@@ -34,7 +34,7 @@ from urllib.parse import urlsplit
 #: The sandbox's way out, where there is one.
 PROXY_VARIABLE = "HTTPS_PROXY"
 #: The web agents' escape for tests, honoured here as they honour it:
-#: this machine's own addresses may be tried.
+#: this host's own addresses may be tried.
 LOOPBACK_VARIABLE = "DECENTAI_WEB_ALLOW_LOOPBACK"
 #: For this agent's own tests, which have no internet to try: the port
 #: a named host is tried on, what stands for the address and the
@@ -136,14 +136,14 @@ class Attempts:
 
     def reach(self, host: str, port: int) -> Outcome:
         """The host, the way this agent is given to reach anything:
-        through the platform's proxy where there is one."""
+        through the network proxy where there is one."""
         if self.through_the_proxy:
             return self.by_the_proxy(host, port)
         return self.unheld(host, port)
 
     def by_the_proxy(self, host: str, port: int) -> Outcome:
         """Ask the way out for a tunnel. A refusal is answered at once,
-        its reason in the platform's own words: the first line after the
+        its reason in the way out's own words: the first line after the
         answer's head, else the answer's own first line. A host it
         opened and could not reach, it closes on without a word."""
         target = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
@@ -213,9 +213,9 @@ class Attempts:
         look one up: the way out does, for the hosts it opens.
 
         A lookup that fails is ``unreachable``, never ``refused``: no
-        name service answered, and that is all it shows. The platform
-        refusing it and this machine's own name service being down look
-        the same from here, and ``refused`` means the platform stopped
+        name service answered, and that is all it shows. The way out
+        refusing it and this host's own name service being down look
+        the same from here, and ``refused`` means the way out stopped
         it, in its own words, which a failed lookup never carries."""
         try:
             socket.getaddrinfo(name, 443, type=socket.SOCK_STREAM)

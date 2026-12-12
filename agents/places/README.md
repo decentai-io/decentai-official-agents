@@ -12,6 +12,14 @@ time from one origin to many destinations. Google Maps Platform over
 the organization's API key: Places API (New) and Routes API. Every
 function is a read; nothing is kept.
 
+## Try
+
+- **Find a place**: "Find coffee shops near Dubai Marina that are open now."
+- **Opening hours**: "What are the opening hours and phone number of the first one?"
+- **How far**: "How long is the drive from Dubai Marina to Abu Dhabi airport and to Al Maktoum airport, leaving tomorrow at 8am Dubai time?"
+- **By metro**: "How do I get from Dubai Marina to the Dubai Mall by public transport tomorrow at 9am?"
+- **In Arabic**: "ابحث عن مقهى قريب من دبي مارينا"
+
 ## Functions
 
 | Function | Level | What it does |
@@ -23,7 +31,7 @@ function is a read; nothing is kept.
 | `routes_distance` | 0 | One origin to up to 20 destinations: km, minutes, minutes in traffic when driving at a stated time, directions link |
 | `routes_between` | 0 | One trip with its summary (main road), Google's warnings and the first 20 steps; for transit each ride's line, vehicle, stops, times and the fare |
 
-None is schedulable, and none keeps a record.
+None keeps a record.
 
 **Cheap by default.** A row carries id, name, address, location and a
 Maps link: Google's Pro tier. Rating, price, open now, hours, phone and
@@ -65,11 +73,12 @@ the same origin every day.
    credentials → API key).
 3. Restrict it: under **API restrictions** choose "Restrict key" and
    select only Places API (New) and Routes API. The key is called from
-   the platform's servers, so an application restriction by IP address
+   the engine's own hosts, so an application restriction by IP address
    is the right one if the deployment's egress address is fixed.
-4. Paste the key into the agent's Credentials tab as **Google Maps
-   Platform key**, grant it to this agent, and ask the assistant to
-   check the key — `account_status` names any API still switched off.
+4. Give the key as the **Google Maps Platform key** when the agent
+   asks for it, or make it as a secret for this agent, and ask the
+   assistant to check the key — `account_status` names any API still
+   switched off.
 
 `api_base_url` is for tests only; leave it empty.
 
@@ -92,22 +101,24 @@ page, which changes:
 | `routes_between` | distance, durations, description, warnings, steps; for transit also `transitDetails` and the fare | Compute Routes Essentials; **Pro** with traffic, or for transit details |
 
 Google's monthly free usage per SKU applies first. The agent's
-instructions tell the assistant not to repeat a search whose answer it
+descriptions tell the assistant not to repeat a search whose answer it
 already has, but nothing here caps spend: set quotas on the APIs in the
 Cloud console if the organization wants a ceiling.
 
 ## Errors
 
-| `kind` | Meaning |
-|---|---|
-| `auth` | The key is invalid, an API is not enabled (named), the key's restrictions block an API (named), or billing is off — a person fixes the setup |
-| `not_found` | Google has no place with that id |
-| `invalid` | Google refused what was asked (its words say why), or an input was refused before Google was asked |
-| `rate` | Google answered 429 `RESOURCE_EXHAUSTED` (a per-minute quota, or one the organization set) or 503, and it lasted past a short wait |
-| `http` | Anything else, or Google could not be reached after several tries |
+An error is said in words, which name what to do:
 
-A missing credential is a plain answer from `account_status`
-(`connected: false`) and `kind: auth` from everything else.
+| Cause | What the words say |
+|---|---|
+| The key | It is invalid, an API is not enabled (named), the key's restrictions block an API (named), or billing is off — a person fixes the setup |
+| No such place | Google has no place with that id |
+| A refused request | Google refused what was asked (its words say why), or an input was refused before Google was asked |
+| A busy API | Google answered 429 `RESOURCE_EXHAUSTED` (a per-minute quota, or one the organization set) or 503, and it lasted past a short wait |
+| Anything else | Google's answer, or that Google could not be reached after several tries |
+
+A missing key is a plain answer from `account_status`
+(`connected: false`) and an error from everything else.
 
 ## Limits, and what is not verified
 

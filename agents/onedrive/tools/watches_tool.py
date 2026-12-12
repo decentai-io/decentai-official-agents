@@ -4,7 +4,7 @@ A watch is a record of the person's (``status`` active or closed) that remembers
 (which moves when its content is saved, not when it is renamed) and the comments it had seen; a table's row count;
 a form's highest response id. ``watches_check`` reads every active watch through ``standard.watch``: each on its
 own, a failing one listed in ``problems`` with its place kept, a gone one closed, and every place written only once
-all were read. It is schedulable: level 1, no model, held to a time budget well inside its timeout.
+all were read. It is for a schedule: level 1, no model, held to a time budget well inside its timeout.
 """
 
 from __future__ import annotations

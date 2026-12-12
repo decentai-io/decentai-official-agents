@@ -12,6 +12,15 @@ and nobody reviews anything.
 It does what the Gmail and Outlook agents do, and the assistant uses
 the three alike.
 
+## Try
+
+- **Read a conversation**: "Find the latest email from Northlight about the chairs and read me the whole conversation."
+- **Draft, do not send**: "Draft a reply to Dana at Harbourline saying we can furnish twenty desks by November, and show it to me before sending."
+- **Reply to everyone with a file**: "Reply to all on the Q-2041 thread with the attached floor plan, and show me the draft first."
+- **Forward it**: "Forward Northlight's quotation to omar@sidra.example with a note asking him to check the prices."
+- **Remind me only if needed**: "Watch the Q-2041 conversation and remind me on Thursday morning if Northlight has not replied."
+- **Watch the inbox**: "Watch my inbox for mail from harbourline.example and, whenever something arrives, read it and draft a reply for me to see."
+
 ## Connecting an account
 
 | Field | What goes in it |
@@ -28,8 +37,12 @@ the three alike.
 | iCloud | `https://account.apple.com`, Sign-In and Security, App-Specific Passwords |
 | Fastmail | Settings, Privacy & Security, App passwords |
 
-Microsoft's accounts are not here: Outlook.com takes no password over
-IMAP, and the Outlook agent is the way in.
+For another provider, choose `other` and give its servers with their
+ports: Zoho, AOL, GMX, Yandex and mail.com make app passwords in their
+own security settings too. Microsoft's accounts mostly take no password
+over IMAP: the Outlook agent, which signs in at Microsoft, is the way
+in; Microsoft's servers are declared for an organization that still
+allows it.
 
 More than one account can be connected. `account_list` names them, and
 every function that reads or writes mail takes an optional `account`
@@ -47,21 +60,21 @@ were made on.
 | `folders_list` | 0 | Every folder by name, in any alphabet, with what it is (sent, drafts, trash, junk, all), and counts if asked |
 | `search_find` | 0 | Messages in one folder, newest first: by sender, recipient, subject, words anywhere, dates, unread |
 | `search_thread` | 0 | One conversation whole, from the inbox and from what was sent, with its attachments listed |
-| `search_save_attachment` | 0 | One attachment, handed to the chat as a file (at most 8 MB less 64 KB, the most a chat file can be) |
-| `draft_reply`, `draft_compose`, `draft_forward` | 1 | A draft (a reply, a reply to all, a new message, a forward with the message's attachments), with files from the chat attached; kept by the platform and shown to the person. Nothing is sent |
+| `search_save_attachment` | 0 | One attachment, handed over as a file (at most 8 MB less 64 KB) |
+| `draft_reply`, `draft_compose`, `draft_forward` | 1 | A draft (a reply, a reply to all, a new message, a forward with the message's attachments), with files attached by their ids; kept as a record and shown to the person. Nothing is sent |
 | `draft_send` | 3 | Sends a draft, on the person's go-ahead. `sent` only when the mail server took it; `unknown` when its bytes went and no answer came, and never tried again; a refusal sends nothing and leaves the draft ready |
 | `draft_discard` | 1 | Marks a draft discarded |
-| `watch_await_reply`, `watch_check` | 1 | Remembers a conversation and says whether somebody else has written since. `watch_check` is schedulable |
-| `watch_inbox`, `watch_new_mail` | 1 | Remembers how far the inbox was read and hands on what arrived since, once. `watch_new_mail` is schedulable |
+| `watch_await_reply`, `watch_check` | 1 | Remembers a conversation and says whether somebody else has written since. `watch_check` is put on a schedule |
+| `watch_inbox`, `watch_new_mail` | 1 | Remembers how far the inbox was read and hands on what arrived since, once. `watch_new_mail` is put on a schedule |
 | `watches_list`, `watches_close` | 0, 1 | Every watch of either kind, and stopping one for good |
 
-Drafts (their words and recipients encrypted), the files attached to them, reply watches and inbox watches are
-records.
+Drafts (their words and recipients encrypted, their attached files named by their ids), reply watches and inbox
+watches are records.
 
 ## How it keeps its word
 
 - **Off the agent's loop.** Every socket, IMAP and SMTP call runs in a thread, so a slow mail server never stalls the
-  chat's other calls.
+  session's other calls.
 - **Sent once.** A draft is claimed before its first byte goes, in the process and in its record (`sending`). Its
   Message-ID is chosen when it is drafted. A refusal at any step before the message's bytes (the sign-in, the
   sender, a recipient, DATA itself) or after them sends nothing, and the draft stays ready; only bytes that went with
@@ -83,30 +96,30 @@ records.
   `folder: sent` for what was sent, or any folder by the name `folders_list` shows.
 - **A conversation is rebuilt.** A mail server keeps messages, not conversations: a conversation is the messages that
   name one another in `References` or `In-Reply-To`, followed both ways. Ids are the messages' own `Message-ID`s.
-- **A draft lives on the platform,** not in the account's Drafts folder: what is sent is what the person was shown.
+- **A draft is a record of this agent's,** not a message in the account's Drafts folder: what is sent is what the
+  person was shown.
 - **A copy of what was sent** is put in the Sent folder where the server kept none itself.
 - **No link to a message:** a mail server has no web page for one.
 
 ## Where it connects
 
-The mail servers of the four providers it knows by name, each on the
-port mail is read on (993) and the ports it is sent on (465, 587;
-iCloud only 587), and for another provider the servers the account
-names (`from_secret`).
+The mail servers of the common providers, each on the port mail is
+read on (993) and the ports it is sent on (465, 587): Gmail, Yahoo,
+iCloud (587 only), Fastmail, Zoho, AOL, GMX, Yandex, mail.com and
+Microsoft. They are the manifest's `network_hosts`.
 Every connection is opened with the standard's `Tunnel`, through the
 sandbox's way out, which opens those hosts on those ports and nothing
 else. The way out passes the bytes and reads none of them: the
 connection is encrypted between this agent and the mail server.
 
-**A server the account names is reached on the port written with it.**
-The standard's `from_secret` names a field, not a port, and the way out
-opens the host read from it on the web's ports (80, 443) only, unless
-the field's value itself is `host:port`. So for another provider the
-servers are written with their ports (`imap.example.com:993`,
-`smtp.example.com:465`), and the agent connects on the port written
-there. A server written without one is tried on mail's own ports, as
-before (993; 465, then 587), which the way out refuses: the refusal
-says to write the port.
+**Another server is reached once a member adds it in the agent's
+settings,** with its port, as `imap.example.com:993` and
+`smtp.example.com:465`: a host added there is opened on the web's
+ports (80, 443) only, unless its port is written with it. The account
+names the same servers with the same ports, and the agent connects on
+the port written there. A server the account names without one is
+tried on mail's own ports (993; 465, then 587); when the way out
+refuses it, the refusal names the host and port a member adds.
 
 ## What it never does
 

@@ -89,7 +89,7 @@ class PoliciesTool(ToolBase):
 
     async def load(self, call):
         try:
-            loaded = await load(call, "policy_file", str(call.inputs["file_ref"]), pictures_most=SCAN_PAGES_MOST)
+            loaded = await load(call, str(call.inputs["file_ref"]), pictures_most=SCAN_PAGES_MOST)
         except TooLarge as exc:
             return {"error": str(exc), "kind": "too_large"}, "error"
         except Exception as exc:
