@@ -10,7 +10,7 @@
   ],
   "agent_id": "web_watch",
   "agent_name": "Web Watch",
-  "agent_version": "3.1.0",
+  "agent_version": "3.2.0",
   "agent_description": "Watches public web pages and feeds and tells you when something you care about changed: any change to a page or to one part of it, a phrase appearing, a value, a price crossing a threshold, or new items in an RSS, Atom or JSON feed. Checked on a schedule, it speaks up only when there is something new, once. Numbers, differences and percentages are computed by the agent: quote them, never work them out yourself. Report titles, links and dates as the feed gives them, and quote what the page says; never guess a value. A page that needs JavaScript, a bot check or a sign-in cannot be watched here (needs_browser): say so, and suggest the Browser agent, which can read such a page.",
   "network_hosts": [
     "any"

@@ -510,6 +510,17 @@ class TestWhatOnlyABrowserSees:
         result, _ = invoke(agents, ex, "pages_read", {"url": url})
         assert result["needs_browser"] is False and "browser_reason" not in result
 
+    def test_a_short_page_with_a_script_and_a_sentence_is_simply_short(self, agents, web):
+        # as example.com is: one paragraph, and a small script at the end
+        url = web.page("/example", "<!doctype html><html><head><title>Example Domain</title></head><body>"
+                                   "<p>This domain is for use in documentation examples without needing permission. "
+                                   "This is not a service; avoid relying on it.</p><script src=/s.js></script>"
+                                   "</body></html>")
+        ex, _ = make()
+        result, _ = invoke(agents, ex, "pages_read", {"url": url})
+        assert result["needs_browser"] is False and "browser_reason" not in result
+        assert result["title"] == "Example Domain"
+
     def test_a_full_page_with_a_noscript_note_is_read_as_it_is(self, agents, web):
         url = web.page("/pricing", PRICING.replace(
             "<main>", "<main><noscript>Enable JavaScript for live chat.</noscript>"))

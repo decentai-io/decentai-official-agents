@@ -46,6 +46,9 @@ TEXT_TYPES = ("application/json", "application/xml", "application/javascript")
 
 #: Below these, a page that runs scripts may be an empty shell.
 THIN_CHARS = 200
+#: A block of text this long reads as the page's own words, not a shell's "Loading…": a short page that has one,
+#: such as example.com, is simply short.
+SENTENCE_CHARS = 80
 SPARSE_CHARS = 1500
 SPARSE_RATIO = 0.01
 SIGN_IN_PATHS = re.compile(r"/(log-?in|sign-?in|signin|sign_in|auth|sso|session/new|account/login)"
@@ -439,7 +442,7 @@ def _judge(page: Page, reader: _Reader, markup: str, url: str) -> None:
         page.needs_browser, page.browser_reason = True, "sign_in"
         page.browser_note = "The page asks for a sign-in; what is behind it was not read."
     elif reader.scripts and (
-            chars < THIN_CHARS
+            (chars < THIN_CHARS and not any(len(text) >= SENTENCE_CHARS for level, text in reader.blocks if not level))
             or (sparse and page.html_chars > 20_000 and chars / page.html_chars < SPARSE_RATIO)
             or (sparse and NEEDS_JAVASCRIPT.search(noscript))):
         page.needs_browser, page.browser_reason = True, "javascript"

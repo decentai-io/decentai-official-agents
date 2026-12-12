@@ -10,7 +10,7 @@
   ],
   "agent_id": "web_reader",
   "agent_name": "Web Reader",
-  "agent_version": "2.1.0",
+  "agent_version": "2.2.0",
   "agent_description": "Reads a public web page or PDF when the user gives a web address or wants what a page says, and answers from what the page says: the text in numbered sections or pages, the passages that mention what you are looking for, and a saved copy another agent can read. Quote what the page says and name the section heading or page number; the final_url is the source to cite. When needs_browser is true (browser_reason javascript: the page builds its text in the browser; blocked: a bot check; sign_in: the page asks for a sign-in), or a refusal says needs_browser, this reader cannot see the page: if the Browser agent is installed, hand the address to its browse_run with what the user wants from it, and tell the user you did; if it is not, say the page needs a browser and suggest installing the Browser agent. Never present a bot check, an empty shell or a sign-in form as the page's content.",
   "network_hosts": [
     "any"
