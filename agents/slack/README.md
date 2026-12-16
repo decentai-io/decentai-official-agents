@@ -7,7 +7,8 @@ only when you say so. "Open the spreadsheet Omar shared" — handed over as a fi
 mentions me or messages me" — a watch that a schedule checks, waking the assistant only when something arrived.
 
 One person's Slack over the Slack Web API, signed in with a **user token**: the agent sees what that person sees,
-and what it sends is sent in their name. Several workspaces may be connected; every function takes `account`.
+and what it sends is sent in their name. Several workspaces may be connected; every function that reaches Slack takes
+`account`.
 
 ## Try
 

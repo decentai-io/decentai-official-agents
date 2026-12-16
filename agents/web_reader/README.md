@@ -12,7 +12,8 @@ handed over as a file, shared with the space, that Documents (or any agent) can 
 its id, `file_ref`. It is the Browser agent's cheap, quotable fast path: when a
 page needs a real browser, it says so (`needs_browser`) and its description says to hand the page to the Browser agent's `browse_run`.
 
-No credential, no records. Every call fetches afresh.
+No credential, no records. Every call fetches afresh. Its manifest's `network_hosts` is `any`: the network proxy,
+which never opens a private address, keeps it to public ones.
 
 ## Try
 
@@ -45,8 +46,9 @@ tie). Arabic pages in windows-1256 and UTF-8 are read either way.
 **What only a browser sees** (`needs_browser`, with `browser_reason`):
 
 - `javascript`: a page that runs scripts and has under 200 characters
-  of text, or a large page of scripts with few words, or a `<noscript>`
-  saying the page needs JavaScript;
+  of text, none of it a sentence (a block of 80 characters or more), or
+  a large page of scripts with few words, or a `<noscript>` saying the
+  page needs JavaScript;
 - `blocked`: a bot check (Cloudflare, DataDome, PerimeterX, Imperva,
   Akamai, AWS WAF, DDoS-Guard, Sucuri, a captcha), whether it answers
   200, 403, 429 or 503;
@@ -60,8 +62,8 @@ A fetch that does not produce a page fails with a `kind`:
 
 ## Safety: only public addresses
 
-Every fetch (`tools/fetch.py`, the same file in Web Watch, checked by a
-test):
+Every fetch (`tools/fetch.py`; it and `tools/page_text.py` are the same
+files in Web Watch, checked by a test):
 
 - accepts only `http` and `https`, and no user name or password in the URL;
 - resolves the host and refuses it if **any** address is loopback,
@@ -77,8 +79,12 @@ test):
 - times out after 10 s to connect, 20 s between reads and 45 s in all;
 - runs in a thread, off the agent's loop, so one slow site never holds
   up the run's other calls;
-- ignores proxy settings in the environment, except the sandbox's way
-  out (`HTTPS_PROXY`), which it asks for a tunnel by name;
+- ignores proxy settings in the environment, except the network proxy
+  (`HTTPS_PROXY`): in a sandbox every connection, redirects included,
+  is a tunnel (HTTP CONNECT) that the proxy opens by the host's name.
+  There the agent does not resolve the host itself: the proxy refuses
+  a private address (STANDARD §8), and the two checks above run only
+  where there is no proxy, as in the tests;
 - sends `User-Agent: DecentAI-WebReader/1.1 (…)`.
 
 **Test-only:** `DECENTAI_WEB_ALLOW_LOOPBACK=1` permits loopback and

@@ -1,4 +1,4 @@
-# OneDrive (`onedrive`) 3.0.0
+# OneDrive (`onedrive`) 3.1.0
 
 "Where is the Riverside lease, and who can open it?" — found by name or content, in your drive or among what others
 shared with you, with everyone who has access. Fetch a copy as a file; file one you gave into a folder; share it
@@ -29,8 +29,8 @@ and every function takes an optional `account`.
 | `files_list` | 0 | A folder, by path or id, a page at a time |
 | `files_shared_with_me` | 0 | What others shared; Microsoft's retiring list, filled in by search |
 | `files_get` / `files_versions` | 0 | One item's details; its earlier versions |
-| `files_download` | 0 | A copy handed over as a file (at most 8 MB; bigger is refused with its link); Office files as PDF |
-| `files_upload` | 2 | A file, by its id, into a folder: one request under 4 MiB, an upload session above; renamed on a clash |
+| `files_download` | 0 | A copy handed over as a file (at most 8 MiB less 64 KiB; bigger is refused with its link); Office files as PDF on request (`as_pdf`) |
+| `files_upload` | 2 | A file, by its id, or words saved as a new file (`text`), into a folder: one request under 4 MiB, an upload session above; renamed on a clash unless told to replace or fail |
 | `files_create_folder`, `files_move`, `files_move_many`, `files_copy` | 2 | Folders, moves and renames, copies (followed until done) |
 | `files_copy_status` | 0 | A copy's progress |
 | `files_delete` / `files_restore` | 2 | To the recycle bin; back from it (personal accounts) |
@@ -70,7 +70,7 @@ held), `watch`. What people wrote, and who a file was shared with, are kept encr
 
 - Add, answer or resolve Word comments; edit a paragraph holding tracked changes, a picture or an equation.
 - Browse SharePoint site libraries other than files shared with you; list the recycle bin.
-- Hand over a file over 8 MB.
+- Hand over a file over 8 MiB less 64 KiB.
 
-Tested against a loopback Graph as strict as Microsoft's documented rules; see the first-live-run list in the
-release notes for what only a real account can confirm.
+Tested against a loopback Graph (`tests/graph_onedrive_stub.py`) as strict as Microsoft's documented rules; what only a
+real account can confirm waits for the first live run.

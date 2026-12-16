@@ -5,10 +5,13 @@ in the "meetings" notebook; next month, ask what was decided about the
 office move and the note comes back. That is the whole domain — chosen to
 be small enough that the *engine's rules* are the only thing to notice.
 
-This agent exists to use **everything an agent's manifest can declare**
-(decentai's `docs/7-runtime/04-an-agents-manifest.md`). Read
-`manifest.json` top to bottom to learn what an agent may declare; read
-the tools to see how little code each part needs.
+This agent exists to use **what an agent's manifest can declare**
+([`STANDARD.md`](../../STANDARD.md#7-the-manifest), section 7): every
+level, a kind of secret, two kinds of data, and a JSON Schema on every
+input and output. It leaves out only what it has no use for: hosts, the
+resource limits and a connected account (`oauth`). Read `manifest.json`
+top to bottom to learn what an agent may declare; read `tools/` to see
+how little code each part needs.
 
 ## Try
 
@@ -27,7 +30,7 @@ the tools to see how little code each part needs.
 | `archive_export` | 2 | Files out: the export is handed over through the file proxy (`call.give`) and shared with the space; the output names it by its id. A CSV starts with a byte order mark, so Excel reads Arabic as UTF-8. |
 | `archive_import` | 2 | Files in: a file given by its id (one a member attached, or one a call handed over, such as an export), read with `call.file` and checked whole before any note is written. A CSV may carry a byte order mark (Excel's "CSV UTF-8"). A note already in the notebook with the same title and content is skipped, so importing a file twice adds nothing. Reports what came in, in its own name, with the imported rows as a table. |
 | `sync_status` | 2 | Secrets: lists and reads the connection — `keys` readable, `values` encrypted. Level 2 because it reads a secret. With none kept it says so. |
-| `sync_push` | 3 | Outside the space and not to be taken back: above the session's level a member approves first. With no connection kept, the members are asked a question that makes the secret, with the fields its kind declares. |
+| `sync_push` | 3 | Outside the space and not to be taken back: above the session's trust, it waits for a member's yes. With no connection kept, the members are asked a question that makes the secret, with the fields its kind declares. |
 
 Also on show: two pinned pip dependencies carried inside the program,
 the hosts it connects to (`network_hosts`, which for Note is none, so it
@@ -45,12 +48,14 @@ Each function that touches notes takes `notebook`, and a ref whose note
 is in another notebook is answered as not found. Had `notes_get` taken a
 ref alone, anyone with a ref could read a note of any notebook.
 
-## Why the agent is `note` and the tool is `notes`
+## Why the agent is `note` and its functions are `notes_*`
 
-A function's id is its tool's id and its method's name: `notes_save`.
-Had the tool been called `note` too, the agent would read `note` and
-`note_save` side by side — names people misremember. Names that stutter
-are worth one minute of thought at the start.
+The code groups functions in classes of `ToolBase`, and a function's id
+is its class's `id` and its method's name: `notes_save` is
+`NotesTool.save`, whose `id` is `notes`. Had that `id` been `note` too,
+the agent would read `note` and `note_save` side by side — names people
+misremember. Names that stutter are worth one minute of thought at the
+start.
 
 ## The one thing to get right before anything else
 
@@ -91,6 +96,7 @@ installing it asks a deployment to trust nothing outside itself.
    lowest level for every function.
 4. Write the guidance for the model in each function's description:
    when to use it, what never to invent, what to ask.
-5. Copy the tests beside it, make them about your agent, and run them.
+5. Copy `tests/test_note.py` to `tests/test_<id>.py`, make it about your
+   agent, and run it.
 6. Build it (`publish/build.sh`), install it, use every function once,
    and run the standard's checklist before publishing.

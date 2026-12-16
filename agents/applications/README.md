@@ -38,15 +38,16 @@ ask or whether an answer is acceptable.
 Records: `application` (form, title, status, progress, reference,
 submitted at), `answer` (one per answered step: the step, the question,
 the value as checked, whether it was skipped) and `attachment` (one per
-attached document: the step, the file's id, its type, size and pages,
-and what was read from it). No file is a record: a document is the file
+attached document: the step, the file's id, its name, type, size and
+pages, and what was read from it). No file is a record: a document is the file
 the person attached, known by its id, and the attachment record keeps
 that id once the document is accepted. It is never handed over again.
 
 What the person gave is theirs: an answer's value, a document's name and
 what was read from it (a passport number) are kept in `values`,
-encrypted. Only what is filtered on — the application's ref, the step,
-the status — is in `keys`.
+encrypted. The rest — the application's ref, form, title, status,
+progress and reference, each step and its question, and a file's id,
+type, size and pages — is in `keys`, where it can be matched.
 
 ## Forms
 
@@ -63,7 +64,7 @@ and the checks its answer must pass. A step is required unless it says
 | `date` | written as YYYY-MM-DD or refused; `not_before: today`; `after: <earlier date step>` |
 | `choice` | one of `choices` (2 to 8); an optional choice step offers Skip |
 | `email` | an address |
-| `file` | `accept` (types), `max_mb`, `max_pages`; `read` names what the model reads from it; `checks` hold what was read to rules |
+| `file` | `accept` (types), `max_mb` (8 unless said), `max_pages`; `read` names what the model reads from it; `checks` hold what was read to rules |
 
 The one document check today is `date_after`: a date the model read
 (`read_field`) must be at least `months` after an earlier date step
@@ -85,7 +86,8 @@ passport copy, and an equipment request. Add your own beside them.
   session's model reads it: a PDF by its text, a photo by its pixels
   (`call.model(pictures=…)`).
   A PDF with no text layer (a scan) is refused with what to attach
-  instead: the model is shown pictures only (PNG, JPEG, GIF, WebP).
+  instead: the model is shown pictures only, and a photo here is a PNG
+  or a JPEG.
   Each value read is marked **verified** when the document's text
   carries it (a date as the page writes it: 01/05/2031, 1 May 2031,
   2031-05-01; numeric dates day first), **assumed** when it does not

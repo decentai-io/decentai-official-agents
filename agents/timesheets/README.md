@@ -30,7 +30,7 @@ submit the week, and get the workbook to send.
 | `entries_update` | 1 | Changes an entry in an open week |
 | `entries_remove` | 2 | Deletes an entry from an open week |
 | `weeks_summary` | 0 | The week by project and day, billable hours, and the gaps |
-| `weeks_gaps` | 0, for a schedule | This week's short working days up to yesterday, and a sentence that says so; no model |
+| `weeks_gaps` | 0, for a schedule | This week's short working days up to yesterday (or today, with `include_today`), and a sentence that says so; no model |
 | `weeks_submit` | 1 | Hands the week in; its entries lock |
 | `weeks_reopen` | 1 | Unlocks a submitted week |
 | `weeks_workbook` | 0 | The week as an Excel workbook, read back cell by cell before it is handed back as the call's file |
@@ -75,8 +75,8 @@ skipped.
   and handed out as text ("1.50"), so the week's total is its days'
   totals and a budget's remainder is exact.
 - **The workbook holds what was written.** Every cell is read back and
-  compared before the file is returned; a meeting title that starts
-  like a formula ("=…") is written as text, never run.
+  compared before the file is returned; text that starts like a
+  formula (`=`, `+`, `-` or `@`) is written as text, never run.
 - **A timer is logged once.** It is marked stopped before its entry is
   made, and the entry names its timer, so a stop retried after a lost
   answer finishes the same one.

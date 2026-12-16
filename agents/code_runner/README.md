@@ -88,7 +88,7 @@ What the person allowed, and nothing else:
 empty working directory made for that run, and removed with it:
 
 - its environment is clean: `PATH`, `HOME` (a directory of the run's
-  own), the way out (the proxy variables), the tokens the person granted
+  own), the network proxy's variables, the tokens the person granted
   it, and the few variables Python needs; nothing of the agent's own
   environment;
 - limits set with `resource.setrlimit`: memory (640 MiB), a file it
@@ -107,10 +107,11 @@ therefore the agent's own user, and the directory of another call of
 the same run is hidden from it, not locked. Nothing of another session
 is in the run at all.
 
-It has five minutes (`DECENTAI_CODE_RUN_SECONDS` in the agent's
-environment changes that), no terminal, and nobody to ask. A file it
-makes that is larger than this agent hands back (8 MiB less 64 KiB) is
-listed in `not_returned` with its size, and the call still succeeds.
+It has five minutes, no terminal, and nobody to ask. (The tests
+shorten the time with `DECENTAI_CODE_RUN_SECONDS`; a sandbox gives a
+run no such variable.) A file it makes that is larger than this agent
+hands back (8 MiB less 64 KiB) is listed in `not_returned` with its
+size, and the call still succeeds.
 
 ## Function
 
@@ -125,7 +126,8 @@ listed in `not_returned` with its size, and the call still succeeds.
 | `code` | A program to start from, for changing one that ran before |
 
 The result also carries the program's `purpose` and `code`, the
-`packages` and `hosts` it named, how many programs were shown
+`packages` and `hosts` it named, the packages `installed` for it, how
+many programs were shown
 (`programs_shown`), `earlier_failure` when a program before the last
 one failed, `files` (each with its `id`, `name` and size in `bytes`),
 and `not_returned`: files it made that were not handed over (past the

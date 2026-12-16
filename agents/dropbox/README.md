@@ -44,8 +44,9 @@ versions, restore and a change watch.
 | `watches_list` | 0 | The watches, and whether each is active |
 | `watches_close` | 1 | Stops a watch for good |
 
-Every function but the watch checks takes `account` (the address) when
-several Dropbox accounts are connected; a watch remembers its own.
+Every function but `changes_new`, `watches_list` and `watches_close`
+takes `account` (the address) when several Dropbox accounts are
+connected; a watch remembers its own.
 
 Records: `share` — every grant and revocation this agent made, and a
 half-done share it could not undo (`unfinished`); `watch` — the folders

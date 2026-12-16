@@ -15,8 +15,8 @@ keeps that release by its digests. Reading a source runs nothing.
 
 **Accounts you connect** — sign in once; the engine keeps the tokens, refreshes them, and hands the agent a fresh
 access token when it reads the account. Every Google agent asks for the same permissions, and so does every Microsoft
-agent, so one connected account serves them all. Several accounts may be connected; every function takes the one it
-works on by its address.
+agent, so one connected account serves them all. A member connects one in the space's secrets, or when a run asks for
+it. Several accounts may be connected; every function that reaches an account takes the one it works on by its address.
 
 *Mail, calendars, tasks and chat*
 
@@ -27,7 +27,7 @@ works on by its address.
 | [`google_calendar/`](agents/google_calendar/) | Google Calendar and Google Tasks: what is on, who is free, bookings with a Meet link that wait for your go-ahead, invitations answered, and what was done |
 | [`teams/`](agents/teams/) | Microsoft Teams, work and school accounts: catch up on chats, what you missed, send or post on your go-ahead, with @mentions; a watch for new messages |
 | [`slack/`](agents/slack/) | The same for Slack, as you: conversations, search, a direct message by name or address, reactions, files; a watch for mentions and direct messages |
-| [`mail/`](agents/mail/) | Any mail account, connected with its address and an app password and nothing registered with a provider: Yahoo, iCloud, Fastmail or your own server. Folders, whole conversations, attachments in and out, reply-all, forward, sent on approval, and the same watches. Over IMAP and SMTP, through the sandbox's way out |
+| [`mail/`](agents/mail/) | Any mail account, connected with its address and an app password and nothing registered with a provider: Yahoo, iCloud, Fastmail or your own server. Folders, whole conversations, attachments in and out, reply-all, forward, sent on approval, and the same watches. Over IMAP and SMTP, through the network proxy |
 
 *Files, documents, spreadsheets and forms*
 
@@ -39,7 +39,8 @@ works on by its address.
 | [`notion/`](agents/notion/) | Pages and databases the person shared: read, a row written against the database's own schema, and changes watched |
 | [`todoist/`](agents/todoist/) | Your Todoist: what is due, a task filed where you said or moved, and what you ticked off carried into your other lists |
 
-**Services on the organization's key** — an administrator pastes the key once.
+**Services on the organization's key** — the key is given once and kept as a secret, in the space's secrets or when a
+run asks for it.
 
 | | |
 |---|---|
@@ -98,14 +99,14 @@ The engine has no SDK. `standard/` is this publisher's own code on top of those 
 
 | | |
 | --- | --- |
-| `agent.py` | `AgentBase`, `ToolBase`, `ResourceDenied`: an agent is tools; a function's id is its tool's id and its method's name (`notes_save` is `NotesTool.save`) |
-| `call.py` | `Call`: a function's inputs, and what its run asks for meanwhile: `call.records` (`records:*`), `call.model`, `call.say` (`tell`), `call.ask` (`question`), `call.progress`, `call.screen`; a file read by its id (`call.file`), and one handed over (`call.give`), through the file proxy |
+| `agent.py` | `AgentBase`, `ToolBase`, `ResourceDenied`: an agent's functions are methods of its `ToolBase` classes; a function's id is the class's `id` and the method's name (`notes_save` is `NotesTool.save`, whose `id` is `notes`) |
+| `call.py` | `Call`, `Records`, `Screen`, `Said`: a function's inputs, and what its run asks for meanwhile: `call.records` (`records:*`), `call.model`, `call.say` (`tell`), `call.ask` (`question`), `call.progress`, `call.screen`; a file read by its id (`call.file`), and one handed over (`call.give`), through the file proxy |
 | `program.py` | `Program`: the lines; every call run on the agent's own loop together, a stop answered at once |
 | `net.py` | `Tunnel`, `TunnelRefused`, `BaseAddress`: connections through the sandbox's network proxy |
 | `http.py`, `errors.py` | `Http`, `HttpError`: a service's API spoken off the agent's loop; a busy service waited out (`Retry-After`), a write never sent twice, every refusal with a kind |
 | `graph.py`, `google.py` | `Graph`, `Google`: Microsoft's and Google's own ways: ids, the account's every address, rate limits, page tokens, shared drives |
 | `accounts.py` | `account`: which of several connected accounts a call works on |
-| `watch.py` | `check`, `Seen`: watches that hand on what is new once: one failing keeps its place while the others go on, a gone target closes its watch, and every watching agent can list and close its watches |
+| `watch.py` | `check`, `Seen`, `Gone`, `listing`, `close`: watches that hand on what is new once: one failing keeps its place while the others go on, a gone target closes its watch, and every watching agent can list and close its watches |
 
 ## What is in an agent's directory
 
@@ -113,7 +114,7 @@ The engine has no SDK. `standard/` is this publisher's own code on top of those 
 | --- | --- |
 | `manifest.json` | what the agent declares: the contract a deployment reviews and holds it to |
 | `requirements.txt` | the dependencies it carries, each pinned, the ones its code imports and the ones they bring |
-| `agent.py`, `tools/` | its code: `agents.<id>`, importing `standard` |
+| `agent.py`, `tools/` | its code: `agents.<id>`, importing `standard`. Everything in the directory but the other rows here goes into the package, so what the code reads travels with it (Documents' `fonts/`, Applications' `forms/`) |
 | `README.md` | what it does and what it won't, with prompts to try: the source's `readme` |
 | `samples.json`, `samples/` | sample data, where it has any: zipped into the source's `samples` |
 
@@ -128,7 +129,9 @@ sandbox's base `python-3.14`, pinned by digest. Each agent gets a package for ea
 `arm64`): a zip with `manifest.json` and `app/` at its top. `app/` holds `start.py` (what the sandbox starts:
 `python3 -I /app/start.py`), a copy of the manifest for the library, `standard/`, the agent's code under
 `agents/<id>/`, and its pinned wheels unpacked under `site/`, a native wheel of that architecture's. The same files
-make the same bytes; a build that would change a published version's bytes refuses.
+make the same bytes; a build that would change a published version's bytes refuses, and so does a readme over 64 KiB.
+It needs the network to fetch the wheels, and keeps them in a Docker volume (`decentai-agents-pip-cache`). In Git Bash
+on Windows, set `MSYS_NO_PATHCONV=1` first.
 
 ```text
 catalog/
@@ -147,12 +150,13 @@ under one it has seen. Raise `agent_version` with any change, to the code, the m
 
 ## Install it
 
-1. In DecentAI, a member adds this source's address as a source of agents, with no credential:
+1. In DecentAI, a member whose roles allow it adds this source's address as a source of agents, with no credential:
    `https://raw.githubusercontent.com/decentai-io/decentai-official-agents/main/catalog/catalog.json`. The browser agent
    has a source of its own: [DecentAI Browser](https://github.com/decentai-io/decentai-browser-agent).
 2. A member reviews one agent: its functions, levels, secrets, data, and where it connects.
 3. Install. The api node downloads its packages, checks each against its digest and size, and checks the manifest
    whole. Nothing runs until a session first calls it.
+4. Share it with the spaces that may use it: an installed agent is shared with no space at first.
 
 The examples are a source of their own, for those who want them:
 `https://raw.githubusercontent.com/decentai-io/decentai-official-agents/main/catalog/examples.json`.
@@ -183,8 +187,8 @@ records is the lease Documents ships to read.
 
 A value that is `@ref` becomes the id of what the row of that ref made. Each record's things are in `keys` or `values`
 as its field says. Rows are checked against the manifest here (`tests/test_samples.py`) and again by the api node
-when they load. The PDFs under `documents/samples/` are made by `tests/make_sample_pdfs.py`, the deck under
-`documents/samples/` by `tests/make_sample_decks.py`.
+when they load. The PDFs and the invoice's scan under `documents/samples/` are made by `tests/make_sample_pdfs.py`, the deck by
+`tests/make_sample_decks.py`.
 
 ## Run the tests
 
@@ -194,7 +198,8 @@ schemas, `records:*` answered from records kept in memory, the model and the mem
 files passed through a file proxy of the test's own. Its connections go through a network proxy of the test's own
 that opens only the hosts it may reach; every provider is a stand-in under `tests/`. Every manifest is also checked
 with the api node's own check where a checkout of the engine sits beside this one (as `decentai`); the engine is
-closed source, so elsewhere those checks are skipped and the rest run.
+closed source, so elsewhere those checks are skipped and the rest run. Run this from the directory that holds this
+repository (and the engine's checkout, if you have it):
 
 ```bash
 docker run -d --name agents-test -v "$PWD:/w" python:3.14-slim sleep infinity

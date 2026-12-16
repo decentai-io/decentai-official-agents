@@ -59,8 +59,8 @@ asks Google for traffic: `duration_in_traffic_minutes` is the estimate
 with traffic, `duration_minutes` the same trip without it. Every routes
 answer carries `estimated_at`, the moment it was asked.
 
-No records: saved places ("the office") are left to the conversation
-for now; a small record type would earn its place once people ask for
+No records: saved places ("the office") are left to the session for
+now; a small kind of record would earn its place once people ask for
 the same origin every day.
 
 ## Setup
@@ -75,10 +75,10 @@ the same origin every day.
    select only Places API (New) and Routes API. The key is called from
    the engine's own hosts, so an application restriction by IP address
    is the right one if the deployment's egress address is fixed.
-4. Give the key as the **Google Maps Platform key** when the agent
-   asks for it, or make it as a secret for this agent, and ask the
-   assistant to check the key — `account_status` names any API still
-   switched off.
+4. Give the key as the **Google Maps Platform key** (the `maps`
+   secret) when the agent asks for it, or make it in the space's
+   secrets for this agent, and ask the assistant to check the key —
+   `account_status` names any API still switched off.
 
 `api_base_url` is for tests only; leave it empty.
 
@@ -117,8 +117,10 @@ An error is said in words, which name what to do:
 | A busy API | Google answered 429 `RESOURCE_EXHAUSTED` (a per-minute quota, or one the organization set) or 503, and it lasted past a short wait |
 | Anything else | Google's answer, or that Google could not be reached after several tries |
 
-A missing key is a plain answer from `account_status`
-(`connected: false`) and an error from everything else.
+With no key kept, `account_status` answers plainly (`connected:
+false`); every other function asks the members for the key, with a
+question that keeps it as the `maps` secret, and fails with an `auth`
+error only when that question is not answered with one.
 
 ## Limits, and what is not verified
 

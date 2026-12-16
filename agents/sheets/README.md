@@ -43,7 +43,7 @@ files, shared with the space; the original is never modified.
 | `clean_convert` | 1 | Numbers stored as text made numbers ("prices as numbers"); what wasn't converted listed with why |
 | `combine_files` | 1 | Several files into one workbook with a summary and totals |
 | `calc_aggregate` | 1 | Sum, count, avg, min, max by group; at most 500 groups |
-| `calc_pivot` | 1 | Group × column sums (or counts) with row, column and grand totals; optionally a workbook |
+| `calc_pivot` | 1 | Group × column sums (or counts) with row, column and grand totals; at most 300 rows by 40 columns; optionally a workbook |
 | `arrange_rows` | 1 | Filter and sort into a new xlsx or csv |
 | `json_inspect` | 0 | Valid or not, JSON or JSON Lines, records, and the key map |
 | `json_select` | 0 | Values at a path |
@@ -70,8 +70,9 @@ level 1; nothing here acts outside the space. None is meant for a schedule: each
 
 ## Honest about the file
 
-- **Nothing is cut silently.** A sheet past 100,000 rows of data, or a file past 1,500,000 cells, is refused with its
-  count. A file larger than this agent reads at once (8 MiB less 64 KiB) is refused with its size before it is read.
+- **Nothing is cut silently.** A sheet past 100,000 rows of data, a file past 1,500,000 cells, or more than 100,000
+  JSON records, is refused with its count. A file larger than this agent reads at once (8 MiB less 64 KiB) is
+  refused with its size before it is read.
 - **The header is found** under titles, a report date or blank rows, or named with `header_row`; row numbers are the
   sheet's own.
 - **Merged cells** carry their value over the whole range, so a merged region label is not read as blanks.

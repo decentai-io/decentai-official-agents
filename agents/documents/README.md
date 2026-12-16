@@ -25,11 +25,11 @@ files are handed over as the call's files, shared with the space.
 | Kind | Read | Produced |
 |---|---|---|
 | PDF with a text layer | yes, page by page, to the last page (up to 2,000) | yes (`produce_pdf`); merged, split, rotated; forms filled |
-| Scanned PDF pages, photos, scans (PNG, JPEG, WebP, GIF, TIFF) | through the session's model (`read_pictures`), marked `from_picture` | — |
+| Scanned PDF pages, photos, scans (PNG, JPEG, WebP, GIF, TIFF, BMP) | through the session's model (`read_pictures`), marked `from_picture` | — |
 | Word `.docx` | yes, in parts of about 5,000 characters, to the end; tables where they stand; headers and footers | yes (`produce_docx`, `produce_fill_template`) |
 | PowerPoint `.pptx` | yes, slide by slide: titles, text, tables, chart numbers, speaker notes; pictures through the model | yes (`produce_pptx`, `produce_fill_template`) |
 | Text, Markdown, CSV | yes, in parts; UTF-8 (with or without BOM), UTF-16, Windows Arabic (cp1256) and Western (cp1252) | — |
-| Legacy `.doc`/`.ppt`, spreadsheets, HEIC photos | no: named as unsupported, with what to save them as | — |
+| Legacy `.doc`/`.ppt`, OpenDocument, RTF, Pages and Keynote files, spreadsheets, HEIC photos | no: named as unsupported, with what to save them as | — |
 
 ## Functions
 
@@ -54,8 +54,9 @@ its id.
 
 ## Evidence, not opinion
 
-`read_extract` sends the document to the model in windows of `max_chars` (24,000 by default, up to `max_windows`),
-asking only for the fields not yet found. Code then checks each answer twice: the quote must be in the page's text
+`read_extract` sends the document to the model in windows of `max_chars` (24,000 by default), at most `max_windows`
+of them (10 by default, up to 25), asking only for the fields not yet found. With `read_pictures`, up to 20 scanned
+pages are read off their pictures first. Code then checks each answer twice: the quote must be in the page's text
 (spacing, the script of the digits and Arabic diacritics aside), and the value must be written in the quote. A field
 is `not_stated` only when every page was read. When a page was not read (a scanned page without `read_pictures`, a
 window the model refused, a window past `max_windows`), a missing field is `not_read`, and the pages
@@ -84,7 +85,7 @@ field verified against it says so.
 
 ## Limits, and what is not verified
 
-- Files are at most 8 MB less 64 KB, this agent's own limit for what it reads and produces at once, refused with
+- Files are at most 8 MiB less 64 KiB, this agent's own limit for what it reads and produces at once, refused with
   their size before they are read.
 - OCR quality is the session's model's. A scanned page is rendered at about 200 dpi, at most 2,000 pixels a side.
 - A PDF's own text layer for Arabic is as the PDF stores it: some PDFs store Arabic in visual order or in

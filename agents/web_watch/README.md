@@ -11,7 +11,8 @@ subscriptions are one kind of record, checked by one function that a
 schedule runs. Feed subscriptions kept by Feeds 1.x do not move by
 themselves: follow those feeds again (or import them from OPML).
 
-No credential.
+No credential. Its manifest's `network_hosts` is `any`: the network
+proxy, which never opens a private address, keeps it to public ones.
 
 ## Kinds of watch
 
@@ -105,10 +106,11 @@ most, with `diff_truncated` and the whole `lines_added` and
 
 ## Safety: only public addresses
 
-The same `tools/fetch.py` as Web Reader (a test fails if the copies
-differ): public addresses only, every redirect hop checked, the
-connected address checked, at most 8 MiB less 64 KiB, fetched in a
-thread, the sandbox's way out used by name. See
+The same `tools/fetch.py` and `tools/page_text.py` as Web Reader (a
+test fails if the copies differ): public addresses only, every redirect
+hop checked, the connected address checked, at most 8 MiB less 64 KiB,
+fetched in a thread, each connection a tunnel through the network proxy
+by the host's name. See
 [the Web Reader's README](../web_reader/README.md#safety-only-public-addresses).
 
 ## What it will not do

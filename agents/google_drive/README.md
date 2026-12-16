@@ -1,4 +1,4 @@
-# Google Drive (`google_drive`) 3.0.0
+# Google Drive (`google_drive`) 3.1.0
 
 "Find the Riverside lease in our shared drive and bring me a PDF", "change the delivery paragraph of the Q3 proposal",
 "add today's order to the Orders sheet", "how did people answer the feedback form?", "tell me every morning about new
@@ -23,7 +23,6 @@ connected; every function takes `account` (the address, or a part of it that nam
 | Function | Level | What it does |
 |---|---|---|
 | `account_status` | 0 | Connected accounts; the address, organization (Google's `hd`) or personal, storage used |
-
 | `files_search` | 0 | Name or content, across My Drive and every shared drive (`corpora=allDrives`), by kind; paged |
 | `files_list` | 0 | A folder by id (any drive) or path, folders first; paged |
 | `files_shared_with_me` | 0 | Shared with the account, newest first, with who shared; paged |

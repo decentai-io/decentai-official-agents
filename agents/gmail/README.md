@@ -5,10 +5,11 @@ the quotation PDF you shared attached, and remind you on Thursday if she has not
 Gmail before it goes anywhere; the send needs your go-ahead; and Thursday's reminder fires only if the thread is still
 quiet.
 
-One or more Google accounts, connected by signing in: the engine runs the consent, keeps the refresh token and
-refreshes it; the agent is handed a short-lived access token and the address. `account_list` names them; every
-function takes an optional `account` (the address, or a part of it that names one account only); a draft and a watch
-remember the account they were made on.
+One or more Google accounts, connected by a member signing in at Google, in the space's secrets or when a run asks for
+one: the engine runs the consent, keeps the refresh token and refreshes it; the agent is handed a short-lived access
+token and the address. `account_list` names them; every function that reaches the mailbox takes an optional `account`
+(the address, or a part of it that names one account only); a draft and a watch remember the account they were made
+on.
 
 ## Try
 
@@ -72,4 +73,5 @@ addresses never counts. Inbox watches made by 1.x go on from their time.
 ## What it will not do
 
 Send, trash or forward on its own; delete mail for good; change Gmail settings or filters; hand over a file larger than
-8 MiB − 64 KiB. It needs `gmail.modify` and nothing more of Gmail.
+8 MiB − 64 KiB. It needs `gmail.modify` and nothing more of Gmail; the account is connected with the permissions every
+Google agent asks for (Calendar, Drive, Sheets, Docs, Forms, Tasks too), so one connection serves them all.

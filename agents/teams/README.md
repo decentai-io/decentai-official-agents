@@ -6,7 +6,8 @@ replied?" answered from the chat itself. A watch on a schedule hands on each new
 
 A work or school (Microsoft 365) account's Teams over Microsoft Graph. A personal Microsoft account has no Teams API:
 every function says so before anything is asked of Microsoft. It rides the same Microsoft connection as every other
-Microsoft agent; several accounts may be connected, and every function takes `account`.
+Microsoft agent, connected in the space's secrets or when a run asks for one; several accounts may be connected, and
+every function that reaches the account takes `account`.
 
 ## Try
 
@@ -24,9 +25,9 @@ Microsoft agent; several accounts may be connected, and every function takes `ac
 | `account_status` | 0 | The connection, whose account it is, and whether it can use Teams |
 | `chats_list` | 0 | Chats by their latest message, newest first (Graph's own order), paged; `with` narrows by a person |
 | `chats_read` | 0 | A chat's messages as text, oldest first, up to 200 at once, paged further back |
-| `chats_missed` | 0 | Unread (or recent) chats with what others said since a time |
+| `chats_missed` | 0 | Chats with messages from others in the last `hours` (24 by default), unread ones unless `unread_only` is false, counted and read here |
 | `chats_send` | 3 | Text to a chat, or to a person by address (their one-to-one chat, found or started), with @mentions |
-| `chats_replies` | 0 | Whether anyone answered something this agent sent, read back past 50 messages |
+| `chats_replies` | 0 | Whether anyone answered a chat message, channel post or channel reply this agent sent (`sent_ref`), and what they said |
 | `teams_list`, `channels_list` | 0 | Teams, and a team's channels |
 | `channels_read`, `channels_replies` | 0 | A channel's posts and a post's replies (needs an administrator's consent, below) |
 | `channels_post`, `channels_reply` | 3 | A post (with subject and @mentions), or a reply in a post's thread |
@@ -60,5 +61,5 @@ members needs another administrator permission.
 
 - No attachments, reactions or edits; no search across all of Teams.
 - `chats_missed` reads up to 250 chats and 25 of them in detail; `chats_replies` reads back 500 messages.
-- Verified against a loopback stub held to Microsoft's documented query rules; see the first-live-run list in the
-  release notes.
+- Verified against a loopback stub (`tests/graph_teams_stub.py`) held to Microsoft's documented query rules; the first
+  real connection is the first live run.

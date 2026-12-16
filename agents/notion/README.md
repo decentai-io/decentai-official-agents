@@ -31,7 +31,7 @@ Every function takes an optional `account` (the workspace's address) when severa
 | `pages_update` | 2 | Changes a row's properties (or a page's title); records what each was before |
 | `pages_archive` | 2 | Moves a page or row to Notion's trash, or restores it with `restore` |
 | `blocks_append` | 2 | Adds paragraphs, to-dos and bullets to the end of a page |
-| `comments_list` | 0 | A page's comments |
+| `comments_list` | 0 | A page's unresolved comments, oldest first, with author ids; paged |
 | `comments_add` | 3 | A page-level comment, shown as written by the integration and seen by others at once |
 | `watch_database` | 1 | Records a watch on a database, from now in Notion's clock |
 | `watch_changes` | 1, on a schedule | Rows created or edited since the last check, for every watch; each watch read on its own |
@@ -92,12 +92,12 @@ and their seen ids move to `values`.
 | `auth` | the token was revoked or has expired: reconnect the workspace |
 | `denied` | Notion answered 403 `restricted_resource`: share the page with the integration (••• menu, Connections) |
 | `not_found` | Notion answered 404: no such id, or not shared (Notion does not tell these apart, so the same hint is given) |
-| `rate` | Notion stayed busy (429 or 529) past the wait the agent allows; the words say Notion's Retry-After |
+| `rate` | Notion stayed busy (429, 503 or 529) past the wait the agent allows; the words say Notion's Retry-After |
 | `conflict` | Notion reported a conflicting change; read again and retry |
 | `unknown` | a write got no answer: whether it was done is unknown, and it is never sent again |
 | `invalid` | refused before sending (an unknown property, option or person, a bad date or number), or by Notion |
 
-A 429 is waited out as Notion's `Retry-After` says, up to 30 seconds in all, for reads and writes alike, since a
+A 429, 503 or 529 is waited out as Notion's `Retry-After` says, up to 30 seconds in all, for reads and writes alike, since a
 refused request did nothing.
 
 ## Setup

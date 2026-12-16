@@ -5,10 +5,13 @@ reply with the price list attached, find an hour next week when both of you are 
 list. Nothing is sent, booked or deleted until you say so.
 
 One agent for a Microsoft 365 (work or school) or Outlook.com (personal) account: mail, calendar and Microsoft To Do.
-Version 2.0.0 absorbed the Microsoft Calendar and Microsoft To Do agents; version 3.0.0 runs on the new engine.
+Version 2.0.0 absorbed the Microsoft Calendar and Microsoft To Do agents; version 3.0.0 runs on the new engine; this is
+3.1.0.
 
-A member connects the account by signing in at Microsoft; its tokens are kept and refreshed for the agent, and each run
-is handed a short-lived access token and the address. A person may connect several accounts: `account_list` names them, every function takes an optional `account`, and a
+A member connects the account by signing in at Microsoft, in the space's secrets or when a run asks for one; its tokens
+are kept and refreshed for the agent, and each run is handed a short-lived access token and the address. Every Microsoft
+agent asks for the same permissions, so one connected account serves them all. A person may connect several accounts:
+`account_list` names them, every function that reaches the account takes an optional `account` (the address), and a
 draft, a proposal and a watch remember the account they were made on.
 
 ## Try

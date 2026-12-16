@@ -53,11 +53,11 @@ the call's file, shared with the space.
 
 ## Photos and scans
 
-A photo (JPEG, PNG, WebP) is turned upright, brought to at most 2,000
-pixels a side and under 5 MB, and shown to the session's model, which
-copies the receipt's lines as printed (Arabic stays Arabic). A PDF with
-no text layer has its first four pages rendered (pypdfium2) and read
-the same way. The fields are then extracted from that text and checked
+A photo (JPEG, PNG, WebP, GIF) is turned upright, brought to at most
+2,000 pixels a side and under 5 MiB, and shown to the session's
+model, which copies the receipt's lines as printed (Arabic stays
+Arabic). A PDF with no text layer has its first four pages rendered
+(pypdfium2) and read the same way. The fields are then extracted from that text and checked
 against it exactly as for a text receipt; the receipt says
 `read_from: picture` and keeps the text that was read. A refusal by the
 model's provider, or no text on the picture, records the receipt as

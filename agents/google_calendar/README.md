@@ -1,14 +1,16 @@
-# Google Calendar (`google_calendar`) 2.0.0
+# Google Calendar (`google_calendar`) 3.1.0
 
-Google Calendar and Google Tasks in one agent, as Google's own app pairs them. It absorbs `google_tasks` 1.0.0.
+Google Calendar and Google Tasks in one agent, as Google's own app pairs them. Version 2.0.0 absorbed
+`google_tasks` 1.0.0; 3.0.0 runs on the new engine.
 
 You need an hour with Dana next week, afternoons only, Sunday to Thursday. The assistant checks both calendars, says
 whose calendar it could not see, and proposes slots. Pick one: it checks the slot is still free, books it with a Meet
 link, and sends the invitation, which is the step you approve. Your Google Tasks sit beside it, and a schedule can tell
 you each morning what was ticked off.
 
-Same Google connection as every Google agent: connect an account once and grant it to each. Several accounts can be
-connected; every function takes `account` (the address, or a part of it that names one).
+Same Google connection as every Google agent: a member connects an account once, in the space's secrets or when a run
+asks for one, and grants it to each. Several accounts can be connected; every function takes `account` (the address,
+or a part of it that names one).
 
 ## Try
 
@@ -59,11 +61,12 @@ encrypted), `watch` (a cursor in Google's time).
 ## What it will not do
 
 Guess an attendee's address; call a calendar it could not read free; cancel someone else's meeting (it declines);
-move an event it doesn't organise unless the organiser let guests modify it; send a level-3 change without approval.
+move an event it doesn't organise unless the organiser let guests modify it; make a level-3 change without your
+go-ahead.
 
 ## Limits, and what only a live account can confirm
 
 The tests run the agent as its own program against a loopback Google (`tests/gcal_stub.py`) as strict as Google's
 documented rules. Not yet verified live: free/busy keyed `primary` as asked; an attendee's response sent by patching
 the whole attendee list; `destinationTasklist` moves; whether `updatedMin` is inclusive at the millisecond.
-`find_times` looks at 31 days at most. Watches cover Google Tasks only, not calendar events.
+`events_find_times` looks at 31 days at most. Watches cover Google Tasks only, not calendar events.

@@ -33,7 +33,7 @@ It speaks Todoist's unified API v1 (`api.todoist.com/api/v1`) through the reposi
 | `tasks_reopen` | 2 | Puts a completed task back |
 | `tasks_delete` | 3 | Deletes a task and its sub-tasks: it can't be taken back |
 | `comments_add` | 3 | Comments on a task: everyone the project is shared with sees it |
-| `sync_watch` | 1 | Starts a watch on completions, in all projects or one, from now or from `since` |
+| `sync_watch` | 1 | Starts a watch on completions, in all projects or one, from now or from `since` (a time with no offset is read in `timezone`, or else the account's own) |
 | `sync_completed` | 1 | What was completed since the last check, oldest first; **on a schedule** |
 | `watches_list` | 0 | The completion watches, with project, account and source |
 | `watches_close` | 1 | Stops a watch for good |

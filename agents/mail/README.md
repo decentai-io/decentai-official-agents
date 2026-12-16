@@ -57,7 +57,7 @@ were made on.
 |---|---|---|
 | `account_status` | 0 | Signs in and opens the inbox; when that fails, says why and where an app password is made |
 | `account_list` | 0 | The connected accounts, by address |
-| `folders_list` | 0 | Every folder by name, in any alphabet, with what it is (sent, drafts, trash, junk, all), and counts if asked |
+| `folders_list` | 0 | Every folder by name, in any alphabet, with what it is (inbox, sent, drafts, trash, junk, all, archive) where the server says, and counts if asked |
 | `search_find` | 0 | Messages in one folder, newest first: by sender, recipient, subject, words anywhere, dates, unread |
 | `search_thread` | 0 | One conversation whole, from the inbox and from what was sent, with its attachments listed |
 | `search_save_attachment` | 0 | One attachment, handed over as a file (at most 8 MB less 64 KB) |
@@ -65,7 +65,7 @@ were made on.
 | `draft_send` | 3 | Sends a draft, on the person's go-ahead. `sent` only when the mail server took it; `unknown` when its bytes went and no answer came, and never tried again; a refusal sends nothing and leaves the draft ready |
 | `draft_discard` | 1 | Marks a draft discarded |
 | `watch_await_reply`, `watch_check` | 1 | Remembers a conversation and says whether somebody else has written since. `watch_check` is put on a schedule |
-| `watch_inbox`, `watch_new_mail` | 1 | Remembers how far the inbox was read and hands on what arrived since, once. `watch_new_mail` is put on a schedule |
+| `watch_inbox`, `watch_new_mail` | 1 | Remembers how far the inbox was read and hands on what arrived since, once, from every sender or only some (`only_from`, `skip_from`). `watch_new_mail` is put on a schedule |
 | `watches_list`, `watches_close` | 0, 1 | Every watch of either kind, and stopping one for good |
 
 Drafts (their words and recipients encrypted, their attached files named by their ids), reply watches and inbox
@@ -105,11 +105,11 @@ watches are records.
 
 The mail servers of the common providers, each on the port mail is
 read on (993) and the ports it is sent on (465, 587): Gmail, Yahoo,
-iCloud (587 only), Fastmail, Zoho, AOL, GMX, Yandex, mail.com and
-Microsoft. They are the manifest's `network_hosts`.
+iCloud (587 only), Fastmail, Zoho, AOL, GMX, Yandex (465 only), mail.com
+and Microsoft (587 only). They are the manifest's `network_hosts`.
 Every connection is opened with the standard's `Tunnel`, through the
-sandbox's way out, which opens those hosts on those ports and nothing
-else. The way out passes the bytes and reads none of them: the
+network proxy, which opens those hosts on those ports and nothing
+else. The proxy passes the bytes and reads none of them: the
 connection is encrypted between this agent and the mail server.
 
 **Another server is reached once a member adds it in the agent's
@@ -118,7 +118,7 @@ settings,** with its port, as `imap.example.com:993` and
 ports (80, 443) only, unless its port is written with it. The account
 names the same servers with the same ports, and the agent connects on
 the port written there. A server the account names without one is
-tried on mail's own ports (993; 465, then 587); when the way out
+tried on mail's own ports (993; 465, then 587); when the network proxy
 refuses it, the refusal names the host and port a member adds.
 
 ## What it never does

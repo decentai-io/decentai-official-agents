@@ -29,7 +29,7 @@ arithmetic is code.
 
 | Function | Level | What it does |
 |---|---|---|
-| `tasks_create` | 1 | A task, with owner and due only as given; a priority; repeating daily, weekly or monthly |
+| `tasks_create` | 1 | A task, with owner and due only as given; a priority; repeating daily, weekly, monthly or yearly |
 | `tasks_update` | 1 | Status, owner, due, note, priority, repeat; done needs evidence, blocked needs a blocker; done on a repeating task makes the next one |
 | `tasks_list` | 0 | By owner, status, source, priority; due date first, then priority |
 | `tasks_overdue` | 0, for a schedule | As of a date (today in the person's zone): overdue, due soon, blocked, unassigned, undated |
@@ -81,12 +81,13 @@ retry after a lost answer hands back the same task, never a second.
 
 ## Recurring tasks and priority
 
-A task may repeat `daily`, `weekly` or `monthly`; it needs a due date to
+A task may repeat `daily`, `weekly`, `monthly` or `yearly`; it needs a due date to
 count from. Marking it done makes the next one, once (a second "done"
 finds it): due one step after the previous due date, or the first step
 after the day it was done when it was done late. A monthly task keeps
 its day of the month: the 31st becomes the 28th in February and the
-31st again in March. Priority is `high`, `normal` (the default) or
+31st again in March; a yearly one due 29 February is due the 28th in a
+year without one. Priority is `high`, `normal` (the default) or
 `low`, and orders tasks due the same day.
 
 A commitment is something a named person said they will do; a suggestion
@@ -139,7 +140,7 @@ Two deterministic checks, both fit for a schedule. Neither asks a model.
 
 ## Sample data
 
-What Sidra Office Supplies' last two meetings left to do: five tasks
+What Sidra Office Supplies' last two meetings left to do: six tasks
 (one blocked, one done, one with no owner) and two proposals waiting
 to be confirmed. Three renewals with their clauses and deadlines: an office
 lease whose notice deadline is 1 December 2026, an accounting
