@@ -96,7 +96,7 @@ class TestTheManifest:
         # reaches is one a member adds in the agent's settings.
         from agents.code_runner.tools.workspace import INDEX, Limits
         assert doc["network_hosts"] == INDEX == ["pypi.org", "files.pythonhosted.org"]
-        assert doc["agent_version"] == "2.1.0"
+        assert doc["agent_version"] == "2.2.0"
         # A run has room for the agent and a program at its limit together.
         assert doc["memory_mib"] * 1024 * 1024 > Limits().memory and doc["pids"] >= Limits.PROCESSES
         assert "only this agent's hosts" in doc["agent_description"]
@@ -512,6 +512,99 @@ class TestWhatItHandsBack:
         assert executor.files[result["files"][0]["id"]]["content"] == "مرحبا".encode()
         assert result["not_returned"] == ["big.bin: 9.0 MB, more than the 7.9 MB this agent hands back"]
         assert "big.bin: 9.0 MB" in result["summary"]
+
+
+class TestWhatItPrinted:
+    """Nothing printed is left out: what is long is said from its beginning, and handed over whole as a file."""
+
+    def test_a_long_output_is_shown_from_its_beginning_and_handed_over_whole(self, agents):
+        lines = "for n in range(40000):\n    print(f'line {n}: مرحبا')\n"
+        executor, provider, person = made(Model([answer(lines, purpose="Prints many lines.")]))
+        result, status = program(agents, executor, {"goal": "Print many lines."})
+        assert status == "success" and result["outcome"] == "done", result
+        [whole] = result["files"]
+        assert whole["name"] == whole["filename"] == "output.txt"
+        content = executor.files[whole["id"]]["content"].decode("utf-8")
+        assert content.splitlines() == [f"line {n}: مرحبا" for n in range(40000)]
+        assert whole["bytes"] == len(content.encode("utf-8"))
+        # What the result says: the beginning, then a note that names the file the whole is in.
+        assert result["output"].startswith("line 0: مرحبا\nline 1: مرحبا\n")
+        assert "The whole is in output.txt, handed over with this call: read on there." in result["output"]
+        assert "Shown: the first" in result["output"]
+        assert len(json.dumps(result, ensure_ascii=False).encode()) < 128 * 1024
+        # It is the program's output, not a file it made.
+        assert "made" not in result["summary"]
+
+    def test_an_output_longer_than_a_file_is_handed_over_in_parts(self, agents):
+        # 15 bytes a line, 9 MB in all: more than a file this agent hands over (8 MiB less 64 KiB).
+        lines = "for n in range(600000):\n    print(f'{n:07d} ✓✓')\n"
+        executor, provider, person = made(Model([answer(lines, purpose="Prints many lines.")]))
+        result, status = program(agents, executor, {"goal": "Print many lines."})
+        assert status == "success" and result["outcome"] == "done", result
+        assert [f["name"] for f in result["files"]] == ["output-1.txt", "output-2.txt"]
+        parts = [executor.files[f["id"]]["content"] for f in result["files"]]
+        assert all(len(part) <= 8 * 1024 * 1024 - 64 * 1024 for part in parts)
+        # Each part ends between two characters, and together they are the whole.
+        assert all(part.decode("utf-8") for part in parts)
+        assert b"".join(parts).decode("utf-8").splitlines() == [f"{n:07d} ✓✓" for n in range(600000)]
+        assert "The whole is in 2 files, output-1.txt to output-2.txt" in result["output"]
+
+    def test_a_short_output_is_given_whole_and_nothing_is_handed_over_for_it(self, agents):
+        executor, provider, person = made(Model([answer("print('x' * 20000)\n", purpose="Prints x.")]))
+        result, status = program(agents, executor, {"goal": "Print x."})
+        assert result["output"] == "x" * 20000 and "files" not in result
+
+    def test_a_long_failure_is_handed_over_whole_too(self, agents):
+        failing = "for n in range(30000):\n    print(n)\nraise SystemExit('gave up')\n"
+        executor, provider, person = made(Model([answer(failing, purpose="Fails.")] * 3))
+        result, status = program(agents, executor, {"goal": "Fail."})
+        assert status == "success" and result["outcome"] == "failed", result
+        [whole] = result["files"]
+        content = executor.files[whole["id"]]["content"].decode("utf-8")
+        assert content.startswith("It ended with exit code 1. What it printed:\n0\n1\n")
+        assert content.rstrip().endswith("29999\ngave up")
+        assert "gave up" in result["summary"] and "The whole is in output.txt" in result["output"]
+
+    def test_the_beginning_is_measured_as_json_where_a_character_may_take_six(self):
+        from agents.code_runner.tools.program_tool import ProgramTool
+        text = "\x01" * 10_000
+        beginning = ProgramTool._beginning(text, 6_000)
+        assert len(json.dumps(beginning).encode()) <= 6_000 < len(json.dumps(text[: len(beginning) + 1]).encode())
+
+    def test_parts_end_between_two_characters(self):
+        from agents.code_runner.tools.program_tool import ProgramTool
+        whole = ("a" + "م" * 10).encode("utf-8")
+        parts = ProgramTool._parts(whole, 4)
+        assert b"".join(parts) == whole and all(part.decode("utf-8") for part in parts)
+        assert all(len(part) <= 4 for part in parts)
+
+
+class TestItsTimeLimit:
+    def test_the_writer_is_told_the_limit_and_never_to_bend_a_goal_to_it(self, monkeypatch):
+        monkeypatch.delenv("DECENTAI_CODE_RUN_SECONDS", raising=False)
+        from agents.code_runner.tools.writer import system
+        said = system()
+        assert "and 300 seconds: it is stopped then" in said
+        assert "answer CANNOT and say so, with the limit" in said and "leaving out its waits" in said
+
+    def test_the_manifest_says_it_to_the_assistant(self):
+        doc = json.loads((ROOT / "code_runner" / "manifest.json").read_text(encoding="utf-8"))
+        assert "A program runs 5 minutes at most." in doc["agent_description"]
+
+    def test_a_program_that_was_stopped_is_said_to_have_met_the_limit(self, agents, monkeypatch):
+        monkeypatch.setenv("DECENTAI_CODE_RUN_SECONDS", "1")
+        model = Model([answer("import time\ntime.sleep(30)\n")] * 3)
+        executor, provider, person = made(model)
+        result, status = program(agents, executor, {"goal": "Wait."})
+        assert result["outcome"] == "failed", result
+        assert "a program here runs 1 seconds at most" in result["output"]
+
+    def test_the_writer_sees_a_long_failures_first_line_and_end_with_a_note(self):
+        from agents.code_runner.tools.writer import Writer
+        failure = "It ended with exit code 1. What it printed:\n" + "x" * 10_000 + "\nKeyError: 'amount'"
+        shown = Writer._shown(failure)
+        assert shown.startswith("It ended with exit code 1. What it printed:\n… (its last 3000 characters of ")
+        assert shown.endswith("KeyError: 'amount'")
 
 
 class TestTheWriter:

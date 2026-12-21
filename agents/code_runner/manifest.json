@@ -10,8 +10,8 @@
   ],
   "agent_id": "code_runner",
   "agent_name": "Code",
-  "agent_version": "2.1.0",
-  "agent_description": "Writes a Python program for what you ask and runs it once you allow it. You see the program first, with what it is for and everything it needs: the packages it installs, the hosts it reaches, the tokens it uses and the files it reads. It gives back what the program printed and the files it made. pandas, numpy, matplotlib, openpyxl, python-docx and other common packages come with it, so most programs install nothing and reach nothing. Use it when the work needs a program and no other agent does it: a calculation over files, reshaping or merging data, a chart, a file conversion, calling a web API. A program reaches only this agent's hosts: the package index (pypi.org, files.pythonhosted.org) and the hosts a member adds to this agent in its settings. Any other host is refused, and so is every address that is not public: a web API needs its host added first. The program runs alone in a sandbox and cannot ask anyone anything.",
+  "agent_version": "2.2.0",
+  "agent_description": "Writes a Python program for what you ask and runs it once you allow it. You see the program first, with what it is for and everything it needs: the packages it installs, the hosts it reaches, the tokens it uses and the files it reads. It gives back all that the program printed (a long output as a file too) and the files it made. A program runs 5 minutes at most. pandas, numpy, matplotlib, openpyxl, python-docx and other common packages come with it, so most programs install nothing and reach nothing. Use it when the work needs a program and no other agent does it: a calculation over files, reshaping or merging data, a chart, a file conversion, calling a web API. A program reaches only this agent's hosts: the package index (pypi.org, files.pythonhosted.org) and the hosts a member adds to this agent in its settings. Any other host is refused, and so is every address that is not public: a web API needs its host added first. The program runs alone in a sandbox and cannot ask anyone anything.",
   "network_hosts": [
     "pypi.org",
     "files.pythonhosted.org"
@@ -75,7 +75,8 @@
             "type": "string"
           },
           "output": {
-            "type": "string"
+            "type": "string",
+            "description": "All that the program printed. Where it is long: its beginning, and a note naming the file, handed over with the call, that holds it whole."
           },
           "purpose": {
             "type": "string"

@@ -25,15 +25,15 @@ settings. No host is opened for one call.
 """
 
 import asyncio
-import os
+import json
 from io import BytesIO
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from standard import ResourceDenied, ToolBase
 from standard.http import human_size
 
 from .plan import Plan
-from .workspace import INDEX, NotInstalled, Packages, Ran, Workspace
+from .workspace import INDEX, Limits, NotInstalled, Packages, Ran, Workspace
 from .writer import NoProgram, Writer
 
 RUN, DONT = "Run it", "Don't run it"
@@ -45,9 +45,20 @@ class ProgramTool(ToolBase):
     #: How many programs one call may put before the person: the first,
     #: and two corrections.
     PROGRAMS_MAX = 3
-    #: How long one run may take, unless its environment says otherwise
-    #: (DECENTAI_CODE_RUN_SECONDS).
-    RUN_SECONDS = 300
+    #: What a result says of what a program printed: all of it where it
+    #: fits here, written as JSON. A result is one line of at most
+    #: 128 KiB, with the program in it too. What is longer is said from
+    #: its beginning, and handed over whole as a file, which is read on
+    #: from there: nothing printed is left out.
+    OUTPUT_BYTES = 24 * 1024
+    #: The file it is handed over as, in parts of at most what this
+    #: agent hands back where it is longer still.
+    OUTPUT_FILE = "output.txt"
+    #: The same, for why a program before the last one failed.
+    EARLIER_FILE = "earlier-failure.txt"
+    #: How much of a failure a summary repeats: its last words, where the
+    #: error is. The whole is in the result beside it.
+    SUMMARY_CHARS = 600
     #: How much of a text file the writer is shown, to know its shape.
     PREVIEW_CHARS = 1500
     PREVIEW_LINES = 12
@@ -90,12 +101,14 @@ class ProgramTool(ToolBase):
                     if earlier and failure["outcome"] != "done":
                         # Why there was a second program at all: what
                         # the assistant needs to tell the person.
-                        failure["earlier_failure"] = earlier[-600:]
+                        said, given = await self._said(call, earlier, self.EARLIER_FILE)
+                        failure = self._handing(call, {**failure, "earlier_failure": said}, given)
                     return {**failure, "programs_shown": shown}, "success"
                 if shown >= self.PROGRAMS_MAX:
-                    return self._ended(
+                    said, given = await self._said(call, failure)
+                    return self._handing(call, self._ended(
                         "failed", f"The program failed {shown} times. The last time: "
-                                  f"{failure[-600:]}", plan, shown, output=failure), "success"
+                                  f"{self._last_words(failure)}", plan, shown, output=said), given), "success"
                 await call.progress("Correcting the program")
                 plan = await writer.corrected(goal, described, plan, failure)
         except NoProgram as exc:
@@ -194,16 +207,81 @@ class ProgramTool(ToolBase):
             secrets[credential.name] = value
         return secrets
 
-    def _seconds(self) -> float:
-        try:
-            return max(1.0, float(os.environ.get("DECENTAI_CODE_RUN_SECONDS") or self.RUN_SECONDS))
-        except ValueError:
-            return float(self.RUN_SECONDS)
+    @staticmethod
+    def _seconds() -> float:
+        return Limits().seconds
+
+    async def _said(self, call, text: str, name: str = OUTPUT_FILE) -> Tuple[str, List[Dict[str, Any]]]:
+        """What a result says of ``text``, and the files handed over for
+        it: all of it where it fits; else its beginning, with a note that
+        says how much there is and where the whole is, and the whole as a
+        file, in parts where it is longer than a file this agent hands
+        back."""
+        if self._json_bytes(text) <= self.OUTPUT_BYTES:
+            return text, []
+        whole = text.encode("utf-8")
+        parts = self._parts(whole, Workspace.FILE_MAX_BYTES)
+        stem, _, ending = name.rpartition(".")
+        names = [name] if len(parts) == 1 else [f"{stem}-{n}.{ending}" for n in range(1, len(parts) + 1)]
+        given = []
+        for named, part in zip(names, parts):
+            file = await asyncio.to_thread(call.give, named, part)
+            given.append({"id": file, "name": named, "file_ref": file, "filename": named, "bytes": len(part)})
+        beginning = self._beginning(text, self.OUTPUT_BYTES - 1024)
+        where = names[0] if len(names) == 1 else f"{len(names)} files, {names[0]} to {names[-1]}"
+        note = (f"\n… Shown: the first {human_size(len(beginning.encode('utf-8')))} of {human_size(len(whole))}. "
+                f"The whole is in {where}, handed over with this call: read on there.")
+        return beginning + note, given
+
+    @staticmethod
+    def _handing(call, result: Dict[str, Any], given: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """``result`` with the files ``given`` among those it hands over,
+        each named once, with its size."""
+        if given:
+            result["files"] = [*result.get("files", []), *given]
+            call.files.clear()
+        return result
+
+    @staticmethod
+    def _json_bytes(text: str) -> int:
+        return len(json.dumps(text, ensure_ascii=False).encode("utf-8"))
+
+    @classmethod
+    def _beginning(cls, text: str, most: int) -> str:
+        """The longest beginning of ``text`` that is at most ``most``
+        bytes written as JSON, where a character may take six."""
+        low, high = 0, min(len(text), most)
+        while low < high:
+            middle = (low + high + 1) // 2
+            if cls._json_bytes(text[:middle]) <= most:
+                low = middle
+            else:
+                high = middle - 1
+        return text[:low]
+
+    @staticmethod
+    def _parts(whole: bytes, most: int) -> List[bytes]:
+        """``whole`` in parts of at most ``most`` bytes, each ending
+        between two characters."""
+        parts, start = [], 0
+        while start < len(whole):
+            end = min(start + most, len(whole))
+            while start < end < len(whole) and whole[end] & 0xC0 == 0x80:
+                end -= 1
+            parts.append(whole[start:end])
+            start = end
+        return parts
+
+    @classmethod
+    def _last_words(cls, failure: str) -> str:
+        """A failure's last words, where its error is, for a summary."""
+        return failure if len(failure) <= cls.SUMMARY_CHARS else "…" + failure[-cls.SUMMARY_CHARS:]
 
     def _failure(self, ran: Ran) -> str:
         if ran.timed_out:
             return (f"It was stopped after {int(self._seconds())} seconds without "
-                    f"finishing. What it had printed:\n{ran.output}")
+                    f"finishing: a program here runs {int(self._seconds())} seconds at most. "
+                    f"What it had printed:\n{ran.output}")
         return f"It ended with exit code {ran.code}. What it printed:\n{ran.output}"
 
     async def _done(self, call, plan: Plan, workspace: Workspace, ran: Ran,
@@ -218,12 +296,14 @@ class ProgramTool(ToolBase):
             file = call.give(path.name, content)
             kept.append({"id": file, "name": path.name, "file_ref": file, "filename": path.name,
                          "bytes": len(content)})
-        # Each file is named once in what the call gives: here, with its size.
-        call.files.clear()
         made = (f" It made {len(kept)} file{'' if len(kept) == 1 else 's'}: "
                 + ", ".join(f["filename"] for f in kept) + "." if kept else "")
         left = " Not handed back: " + "; ".join(not_returned) + "." if not_returned else ""
-        result = self._ended("done", "The program ran." + made + left, plan, output=ran.output)
+        output, printed = await self._said(call, ran.output)
+        kept += printed
+        # Each file is named once in what the call gives: here, with its size.
+        call.files.clear()
+        result = self._ended("done", "The program ran." + made + left, plan, output=output)
         if kept:
             result["files"] = kept
         if not_returned:

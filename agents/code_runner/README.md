@@ -109,9 +109,19 @@ is in the run at all.
 
 It has five minutes, no terminal, and nobody to ask. (The tests
 shorten the time with `DECENTAI_CODE_RUN_SECONDS`; a sandbox gives a
-run no such variable.) A file it makes that is larger than this agent
-hands back (8 MiB less 64 KiB) is listed in `not_returned` with its
-size, and the call still succeeds.
+run no such variable.) The writer is told the limit: a goal that needs
+longer is answered as one no program can do, and is never changed to
+fit. A file it makes that is larger than this agent hands back (8 MiB
+less 64 KiB) is listed in `not_returned` with its size, and the call
+still succeeds.
+
+Nothing it printed is left out. An output that fits in the call's
+answer (24 KiB, written as JSON) is `output` whole. A longer one is
+`output` from its beginning, with a note that says how much there is,
+and is handed over whole as `output.txt`, in parts (`output-1.txt`, …)
+where it is longer than a file this agent hands back. The session's
+model reads on in it. A failure before the last program is handed
+over the same way, as `earlier-failure.txt`.
 
 ## Function
 
@@ -135,7 +145,7 @@ tenth, or too large).
 
 | Outcome | |
 |---|---|
-| `done` | It ran: `output` is what it printed, `files` what it made |
+| `done` | It ran: `output` is what it printed, `files` what it made (and `output.txt` where the output is long) |
 | `declined` | The person did not allow the program, or did not give a token it needs |
 | `unanswered` | Nobody answered |
 | `failed` | No program could be written for the goal, or three in a row failed; `summary` says which |

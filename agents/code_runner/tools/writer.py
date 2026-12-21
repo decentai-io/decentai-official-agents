@@ -23,11 +23,12 @@ def system() -> str:
             .replace("{python}", f"{sys.version_info.major}.{sys.version_info.minor}")
             .replace("{index}", " and ".join(INDEX))
             .replace("{memory}", str(Limits().memory // (1024 * 1024)))
+            .replace("{seconds}", str(int(Limits().seconds)))
             .replace("{file_most}", human_size(Workspace.FILE_MAX_BYTES)))
 
 SYSTEM = """You write one Python 3 program that does what a person asked.
 
-Where it runs: once, by itself, in a sandbox, in an empty working directory, as Python {python} on Linux, with no terminal, no display and nobody to answer it. It cannot ask anything and nothing is asked of it: every value it needs is in the goal or in the files. It has about {memory} MB of memory.
+Where it runs: once, by itself, in a sandbox, in an empty working directory, as Python {python} on Linux, with no terminal, no display and nobody to answer it. It cannot ask anything and nothing is asked of it: every value it needs is in the goal or in the files. It has about {memory} MB of memory, and {seconds} seconds: it is stopped then. A goal that needs longer, such as a program that waits longer than that, cannot be done here: answer CANNOT and say so, with the limit. Never change what the goal asks, such as leaving out its waits, to make it fit.
 
 Files: the files the person handed over are in the working directory under the names listed. Read them from there and from nowhere else. Whatever the person should be given back as a file, write into the working directory: every new file there is handed to them, up to 10, each at most {file_most}. Print what was done and the numbers that answer the goal: what is printed is read back to the person, so keep it short and exact, and never print a secret. Text may be in any language: open files with encoding="utf-8" (or "utf-8-sig" for a CSV meant for Excel).
 
@@ -91,11 +92,21 @@ class Writer:
             f"GOAL:\n{goal}\n\nFILES IN THE WORKING DIRECTORY:\n"
             + ("\n\n".join(files) if files else "none")
             + f"\n\nTHE PROGRAM THAT WAS TRIED:\n```python\n{plan.code}```"
-            + f"\n\nWHAT HAPPENED:\n{failure[-self.FAILURE_CHARS:]}"
+            + f"\n\nWHAT HAPPENED:\n{self._shown(failure)}"
             + "\n\nCorrect it. Answer in the same shape with the whole "
               "program, and say in PURPOSE what it does — not what was wrong."
         )
         return await self._plan(text)
+
+    @classmethod
+    def _shown(cls, failure: str) -> str:
+        """What the writer is shown of a failure: all of it, or its first
+        line and its end, where the error is, with a note that says so.
+        The person and the assistant are given the whole."""
+        if len(failure) <= cls.FAILURE_CHARS:
+            return failure
+        return (failure.split("\n", 1)[0] + f"\n… (its last {cls.FAILURE_CHARS} characters of {len(failure)}) …\n"
+                + failure[-cls.FAILURE_CHARS:])
 
     async def _plan(self, text: str) -> Plan:
         asked = text

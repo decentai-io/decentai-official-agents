@@ -97,8 +97,9 @@ unguarded.done = False
 
 
 class Limits:
-    """What a run may use, set in the child before the program starts. Each can be changed by the agent's
-    environment: DECENTAI_CODE_MEMORY_MIB, DECENTAI_CODE_FILE_MIB."""
+    """What a run may use, set in the child before the program starts, and how long it may take. Each can be changed
+    by the agent's environment: DECENTAI_CODE_MEMORY_MIB, DECENTAI_CODE_FILE_MIB, DECENTAI_CODE_RUN_SECONDS (which
+    only the tests set: a sandbox gives a run no such variable)."""
 
     #: The manifest asks for 1 GiB for a run (memory_mib), and the files written in its /tmp count in it: the
     #: program's share leaves the agent and the files room, so that a program past its memory fails alone.
@@ -106,10 +107,16 @@ class Limits:
     FILE_MIB = 256
     FILES_OPEN = 512
     PROCESSES = 256
+    #: How long one program may run before it is stopped: the writer is told, and so is the person.
+    RUN_SECONDS = 300
 
     def __init__(self):
         self.memory = self._mib("DECENTAI_CODE_MEMORY_MIB", self.MEMORY_MIB)
         self.file = self._mib("DECENTAI_CODE_FILE_MIB", self.FILE_MIB)
+        try:
+            self.seconds = max(1.0, float(os.environ.get("DECENTAI_CODE_RUN_SECONDS") or self.RUN_SECONDS))
+        except ValueError:
+            self.seconds = float(self.RUN_SECONDS)
 
     @staticmethod
     def _mib(name: str, default: int) -> int:
@@ -205,10 +212,6 @@ class Packages:
 
 
 class Workspace:
-    #: What is kept of what a program printed: its beginning and its end, which is where the answer and the error
-    #: are.
-    HEAD_CHARS = 6000
-    TAIL_CHARS = 3000
     #: What is handed back of what it made: ten files, each at most what this agent hands back.
     FILES_MAX = 10
     FILE_MAX_BYTES = FILE_MOST
@@ -344,11 +347,7 @@ class Workspace:
             return ""
         for value in self._hidden(secrets):
             text = text.replace(value, "[hidden]")
-        if len(text) > self.HEAD_CHARS + self.TAIL_CHARS:
-            left_out = len(text) - self.HEAD_CHARS - self.TAIL_CHARS
-            text = (text[: self.HEAD_CHARS]
-                    + f"\n… ({left_out} characters left out) …\n"
-                    + text[-self.TAIL_CHARS:])
+        # All of it: what is too long for the call's answer is handed over whole, as a file (program_tool.py).
         return text.strip()
 
     def made(self) -> List[Path]:
